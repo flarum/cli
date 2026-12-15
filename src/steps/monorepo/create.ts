@@ -13,7 +13,8 @@ import chalk from 'chalk';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { tmpdir } from 'os';
-import simpleGit, { CommitResult } from 'simple-git';
+import { CommitResult } from 'simple-git';
+import { gitIn } from '../../utils/git';
 import { create } from 'mem-fs-editor';
 import { commitAsync } from 'boilersmith/utils/commit-async';
 import { Validator } from '../../utils/validation';
@@ -24,19 +25,19 @@ async function addGitPackage(cwd: string, path: string, remote: string, mainBran
   execSync(`git clone ${remote} ${tmpDir} --verbose --branch ${mainBranch} --single-branch`, { cwd });
   execSync(`git filter-repo --to-subdirectory-filter ${path}`, { cwd: tmpDir });
   if (mainBranch) {
-    await simpleGit(tmpDir).checkout(mainBranch);
+    await gitIn(tmpDir).checkout(mainBranch);
   }
 
-  await simpleGit(tmpDir).branch(['REWRITE']);
-  await simpleGit(tmpDir).checkout('REWRITE');
+  await gitIn(tmpDir).branch(['REWRITE']);
+  await gitIn(tmpDir).checkout('REWRITE');
 
   // Merge from remote
   const remoteName = path.replace('/', '_').replace('-', '_');
-  await simpleGit(cwd).addRemote(remoteName, tmpDir);
+  await gitIn(cwd).addRemote(remoteName, tmpDir);
 
   execSync(`git fetch ${remoteName}`, { cwd });
   execSync(`git merge ${remoteName}/REWRITE --allow-unrelated-histories --no-edit`, { cwd });
-  await simpleGit(cwd).removeRemote(remoteName);
+  await gitIn(cwd).removeRemote(remoteName);
   rmSync(tmpDir, { recursive: true, force: true });
 }
 
@@ -126,8 +127,8 @@ async function getMonorepoConf(io: IO, monorepoConfPath?: string): Promise<Flaru
 }
 
 export async function commitAll(cwd: string, message: string | string[]): Promise<CommitResult> {
-  await simpleGit(cwd).add('.');
-  return simpleGit(cwd).commit(message);
+  await gitIn(cwd).add('.');
+  return gitIn(cwd).commit(message);
 }
 
 export class MonorepoCreate implements Step<FlarumProviders> {
@@ -164,7 +165,7 @@ export class MonorepoCreate implements Step<FlarumProviders> {
     rmSync(target, { recursive: true, force: true });
     mkdirSync(target);
 
-    await simpleGit(target).init();
+    await gitIn(target).init();
 
     for (const lib of conf.packages.npm ?? []) {
       await addGitPackage(target, npmPath(lib.name), lib.gitRemote, lib.mainBranch);
