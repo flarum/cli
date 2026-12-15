@@ -5,14 +5,14 @@ import { Step } from 'boilersmith/step-manager';
 import { execSync } from 'child_process';
 import { Store } from 'mem-fs';
 import { resolve } from 'path';
-import simpleGit from 'simple-git';
+import { gitIn } from '../../utils/git';
 import { composerPath, corePath, extensionPath, getMonorepoConf, npmPath } from '../../utils/monorepo';
 import { FlarumProviders } from '../../providers';
 
 async function addRemote(cwd: string, name: string, remote: string) {
   try {
-    await simpleGit(cwd).addRemote(name, remote);
-    await simpleGit(cwd).fetch(name, ['--all']);
+    await gitIn(cwd).addRemote(name, remote);
+    await gitIn(cwd).fetch(name, ['--all']);
   } catch {
     // ignore, remote already exists.
   }
@@ -47,7 +47,7 @@ async function splitAndPush(cwd: string, splitExecPath: string, splitPath: strin
 }
 
 async function cleanupBranchAndRemote(cwd: string, name: string) {
-  await simpleGit(cwd).removeRemote(name);
+  await gitIn(cwd).removeRemote(name);
   try {
     const tmpBranch = `${name}-tmp`;
     execSync(`git branch -D ${tmpBranch}`, { cwd, stdio: 'ignore' });
@@ -96,7 +96,7 @@ export class MonorepoSplit implements Step<FlarumProviders> {
 
     const target = paths.requestedDir() ?? paths.package();
 
-    await simpleGit(target).pull();
+    await gitIn(target).pull();
 
     const conf = getMonorepoConf(fs, paths);
     const corePkg = conf.packages.core;
