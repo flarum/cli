@@ -133,6 +133,7 @@ The CLI has different types of commands for different tasks:
 
 - `flarum-cli update js-imports [PATH]`: Adds admin/forum/common namespaces to all JS imports from flarum core.
 - `flarum-cli upgrade 2.0 [PATH] [-n|--no-interaction] [--json] [--check] [--step <number>] [--force-steps]`: Upgrades a 1.x extension to Flarum 2.0, one step at a time, committing each step. Steps already committed are skipped, so running it again resumes where it stopped.
+- `flarum-cli upgrade 2.1 [PATH] [-n|--no-interaction] [--json] [--check] [--step <number>] [--force-steps]`: Upgrades a 2.0 extension to Flarum 2.1. It requires Flarum 2.1, brings the frontend tooling up to what 2.1 builds with, and replaces what 2.1 deprecates where the replacement does the same. It then marks with `@TODO` comments the code that 2.1's changes may affect, where only the author can decide what to do; each comment links to the update guide. It takes the same flags as `upgrade 2.0`.
 
 To drive the upgrade from another program, such as an AI agent, pass `--json`. It asks nothing, and prints a single JSON object when it finishes. It exits non-zero when the upgrade didn't complete:
 
