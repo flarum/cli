@@ -32,7 +32,7 @@ export function isCommentLine(file: string, line: string): boolean {
   return false;
 }
 
-function parserPlugins(file: string): ParserPlugin[] {
+export function parserPlugins(file: string): ParserPlugin[] {
   if (file.endsWith('.ts')) return ['typescript'];
   if (file.endsWith('.tsx')) return ['typescript', 'jsx'];
 

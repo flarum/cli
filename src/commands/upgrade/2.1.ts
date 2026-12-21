@@ -8,6 +8,7 @@ import Deprecations from '../../steps/upgrade/twopointone/backend/deprecations';
 import AccessTokens from '../../steps/upgrade/twopointone/backend/access-tokens';
 import RequiredOnUpdate from '../../steps/upgrade/twopointone/backend/required-on-update';
 import Stratigility from '../../steps/upgrade/twopointone/backend/stratigility';
+import Confirm from '../../steps/upgrade/twopointone/frontend/confirm';
 import Review from '../../steps/upgrade/twopointone/review';
 import { UPDATE_GUIDE } from '../../steps/upgrade/twopointone/todo-comments';
 
@@ -36,6 +37,8 @@ export default class TwoPointOne extends UpgradeCommand {
       AccessTokens,
       RequiredOnUpdate,
       Stratigility,
+      // Frontend
+      Confirm,
       // What only the author can decide, once the steps above have changed what they can.
       Review,
     ];
