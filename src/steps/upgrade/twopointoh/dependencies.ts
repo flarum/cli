@@ -104,6 +104,9 @@ const asksForNewer = (constraint: string, than: string): boolean => {
 export default class Dependencies extends BaseUpgradeStep {
   type = 'Update the extension dependencies to the latest versions.';
 
+  /** The Flarum release the dependencies are brought up to. */
+  protected flarumVersion = '2.0';
+
   /** The TypeScript the extension asked for, when it allowed TypeScript 6 or newer. */
   protected typeScriptWas: string | null = null;
 
@@ -164,7 +167,8 @@ export default class Dependencies extends BaseUpgradeStep {
         `Removed from js/tsconfig.json, as TypeScript 5.9 refuses them: ${this.removedCompilerOptions.join(', ')}.`,
       this.addedTypings.length > 0 && `Added what the reusable frontend workflow runs to build and check typings: ${this.addedTypings.join(', ')}.`,
       this.movedToDev.length > 0 && `Moved to devDependencies, as the extension only builds with them: ${this.movedToDev.join(', ')}.`,
-      this.keptNewer.length > 0 && `Kept, as they already ask for newer versions than Flarum 2.0 needs: ${this.keptNewer.join(', ')}.`,
+      this.keptNewer.length > 0 &&
+        `Kept, as they already ask for newer versions than Flarum ${this.flarumVersion} needs: ${this.keptNewer.join(', ')}.`,
     ].filter(Boolean);
 
     return [

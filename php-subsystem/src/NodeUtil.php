@@ -7,6 +7,9 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\NullableType;
 use PhpParser\Node\UnionType;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor;
+use PhpParser\NodeVisitorAbstract;
 
 class NodeUtil
 {
@@ -83,5 +86,53 @@ class NodeUtil
     public static function className($expr): ?string
     {
         return $expr->getAttribute('resolvedName')?->name ?? $expr->name;
+    }
+
+    /**
+     * Drop the import of a class that nothing outside the imports names any
+     * more. The names must have been resolved, as NameResolver does.
+     */
+    public static function dropUnusedImport(array $ast, string $class): void
+    {
+        foreach ($ast as $node) {
+            if (! $node instanceof Node\Stmt\Namespace_) {
+                continue;
+            }
+
+            $finder = new class ($class) extends NodeVisitorAbstract {
+                public bool $found = false;
+
+                public function __construct(private string $class)
+                {
+                }
+
+                public function enterNode(Node $node)
+                {
+                    if ($node instanceof Node\Stmt\Use_ || $node instanceof Node\Stmt\GroupUse) {
+                        return NodeVisitor::DONT_TRAVERSE_CHILDREN;
+                    }
+
+                    if ($node instanceof Name && NodeUtil::className($node) === $this->class) {
+                        $this->found = true;
+                    }
+
+                    return null;
+                }
+            };
+
+            (new NodeTraverser($finder))->traverse($node->stmts);
+
+            if ($finder->found) {
+                continue;
+            }
+
+            foreach ($node->stmts as $index => $stmt) {
+                if ($stmt instanceof Node\Stmt\Use_ && count($stmt->uses) === 1 && $stmt->uses[0]->name->toString() === $class) {
+                    unset($node->stmts[$index]);
+                }
+            }
+
+            $node->stmts = array_values($node->stmts);
+        }
     }
 }

@@ -90,6 +90,10 @@ async function upgrade(root: string, ...argv: string[]): Promise<{ report: any; 
   return { report: JSON.parse(out), exitCode };
 }
 
+// Each step runs git, and PHP on every file it reads: under a full parallel
+// run, that can take longer than Jest's default 5 seconds.
+jest.setTimeout(60_000);
+
 describe('upgrade 2.0 --json', () => {
   it('reports the commit a step made and its notes, and prints nothing else', async () => {
     const root = extension();
