@@ -8,7 +8,7 @@ import { create } from 'mem-fs-editor';
 import { execSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
-import simpleGit from 'simple-git';
+import { gitIn } from '../utils/git';
 import spdxLicenseListSimple from 'spdx-license-list/simple';
 import { getComposerJson } from '../utils/composer';
 import s from 'string';
@@ -220,7 +220,7 @@ function paramNamesToDef(name: ExtensionParams): TemplateParam<string, Extension
             }
           } catch {}
 
-          return (await simpleGit(cwd, { timeout: { block: 2000 } }).getConfig('init.defaultBranch')).value ?? 'main';
+          return (await gitIn(cwd, { timeout: { block: 2000 } }).getConfig('init.defaultBranch')).value ?? 'main';
         },
       };
 

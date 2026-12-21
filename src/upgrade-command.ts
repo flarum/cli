@@ -6,7 +6,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import simpleGit from 'simple-git';
+import { gitIn } from './utils/git';
 import BaseCommand from './base-command';
 import { FlarumProviders } from './providers';
 import { BaseUpgradeStep } from './steps/upgrade/twopointoh/base';
@@ -115,7 +115,7 @@ export default abstract class UpgradeCommand extends BaseCommand {
 
   protected async createCheckout(extRoot: string): Promise<Checkout> {
     const root = fs.realpathSync(extRoot);
-    const git = simpleGit(root);
+    const git = gitIn(root);
 
     let repo: string;
 
@@ -132,7 +132,7 @@ export default abstract class UpgradeCommand extends BaseCommand {
     const worktree = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'flarum-upgrade-check-'));
     const branch = `flarum-upgrade-check/${path.basename(worktree)}`;
 
-    await simpleGit(repo).raw(['worktree', 'add', '--quiet', '-b', branch, worktree, commit]);
+    await gitIn(repo).raw(['worktree', 'add', '--quiet', '-b', branch, worktree, commit]);
 
     return { repo, worktree, branch, root: path.join(worktree, path.relative(repo, root)), commit, dirty, cwd: process.cwd() };
   }
@@ -149,8 +149,8 @@ export default abstract class UpgradeCommand extends BaseCommand {
     process.chdir(checkout.cwd);
 
     try {
-      await simpleGit(checkout.repo).raw(['worktree', 'remove', '--force', checkout.worktree]);
-      await simpleGit(checkout.repo).raw(['branch', '-D', checkout.branch]);
+      await gitIn(checkout.repo).raw(['worktree', 'remove', '--force', checkout.worktree]);
+      await gitIn(checkout.repo).raw(['branch', '-D', checkout.branch]);
     } catch (error) {
       process.stderr.write(
         `The check could not remove its worktree ${checkout.worktree} and branch ${checkout.branch}: ${(error as Error).message}\n` +

@@ -129,7 +129,7 @@
     "prettier": "^3.3.2",
     "prompts": "^2.4.0",
     "recast": "^0.23.9",
-    "simple-git": "^3.16.0",
+    "simple-git": "^4.3.0",
     "spdx-license-list": "^6.4.0",
     "string": "^3.3.3",
     "tslib": "^1.14.1",

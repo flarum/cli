@@ -12,7 +12,7 @@ import BaseCommand from '../../../base-command';
 import globby from 'globby';
 import chalk from 'chalk';
 import s from 'string';
-import simpleGit from 'simple-git';
+import { gitIn } from '../../../utils/git';
 import { cloneNode } from '@babel/types';
 import { PhpProvider } from '../../../providers/php-provider';
 import { Failure, StepFailures } from './step-failures';
@@ -147,7 +147,7 @@ export abstract class BaseUpgradeStep implements Step<FlarumProviders> {
     this.outcome = { status: 'failed', failures: [] };
 
     // Stop if there are uncommited changes
-    const status = await simpleGit(paths.requestedDir() ?? paths.cwd()).status();
+    const status = await gitIn(paths.requestedDir() ?? paths.cwd()).status();
 
     if (status?.files.length) {
       this.command.error('You have uncommitted changes in your repository. Please commit or stash them before continuing.', {
@@ -295,7 +295,7 @@ export abstract class BaseUpgradeStep implements Step<FlarumProviders> {
       // Leave the step all-or-nothing. Its partial writes are already on disk,
       // and the run refuses to start with a dirty tree, so keeping them would
       // block the re-run this step is asking the author to do.
-      await simpleGit(dir).checkout(['--', '.']);
+      await gitIn(dir).checkout(['--', '.']);
 
       this.outcome = { status: 'failed', failures: failures.list() };
 
@@ -314,12 +314,12 @@ export abstract class BaseUpgradeStep implements Step<FlarumProviders> {
       );
     }
 
-    const changesMade = await simpleGit(dir)
+    const changesMade = await gitIn(dir)
       .diffSummary()
       .then((summary) => summary.files.length > 0);
 
     if (changesMade) {
-      await simpleGit(paths.requestedDir() ?? paths.cwd()).add('.');
+      await gitIn(paths.requestedDir() ?? paths.cwd()).add('.');
 
       const notes = this.pauseMessage();
 
@@ -329,7 +329,7 @@ export abstract class BaseUpgradeStep implements Step<FlarumProviders> {
       const message = commit.message + '\n\n' + commit.description;
       await commitAll(dir, message);
 
-      const sha = (await simpleGit(dir).revparse(['HEAD'])).trim();
+      const sha = (await gitIn(dir).revparse(['HEAD'])).trim();
 
       this.outcome = {
         status: 'committed',
@@ -514,7 +514,7 @@ export abstract class BaseUpgradeStep implements Step<FlarumProviders> {
   }
 
   protected async alreadyCommited(path: string, message: string): Promise<boolean> {
-    const log = await simpleGit(path).log({
+    const log = await gitIn(path).log({
       file: '.',
       maxCount: 20,
     });

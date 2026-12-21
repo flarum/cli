@@ -1,4 +1,4 @@
-import simpleGit from 'simple-git';
+import { gitIn } from '../../../utils/git';
 
 /**
  * The marker the upgrade leaves on code it could not change itself.
@@ -61,7 +61,7 @@ export function todosInDiff(diff: string): Todo[] {
  * The TODOs a commit added.
  */
 export async function todosAddedBy(dir: string, commit: string): Promise<Todo[]> {
-  const diff = await simpleGit(dir).show([commit, '--format=', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames']);
+  const diff = await gitIn(dir).show([commit, '--format=', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames']);
 
   return todosInDiff(diff);
 }

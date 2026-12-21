@@ -1,4 +1,4 @@
-import simpleGit from 'simple-git';
+import { gitIn } from '../../../utils/git';
 import { AdvancedContent, BaseUpgradeStep, GitCommit, Replacement } from './base';
 
 // Where 1.x extensions got core's global typings from, and where 2.x ones get
@@ -122,7 +122,7 @@ export default class Infrastructure extends BaseUpgradeStep {
   /** Whether the extension's repository has the branch, locally or on a remote. */
   protected async hasBranch(name: string): Promise<boolean> {
     try {
-      const branches = await simpleGit(this.root).branch(['--all']);
+      const branches = await gitIn(this.root).branch(['--all']);
 
       return branches.all.some((branch) => branch === name || (branch.startsWith('remotes/') && branch.endsWith(`/${name}`)));
     } catch {
