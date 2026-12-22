@@ -2,15 +2,19 @@
 
 namespace Flarum\CliPhpSubsystem\Upgrade\TwoPointOh;
 
+use Flarum\CliPhpSubsystem\CustomPrettyPrinter;
 use Flarum\CliPhpSubsystem\ExtenderUtil;
 use Flarum\CliPhpSubsystem\NodeUtil;
+use Flarum\CliPhpSubsystem\NodeVisitors\AddExtender;
 use Flarum\CliPhpSubsystem\NodeVisitors\ChangeSignatures;
 use Flarum\CliPhpSubsystem\NodeVisitors\ReplaceUses;
 use Flarum\CliPhpSubsystem\Upgrade\Replacement;
 use Flarum\CliPhpSubsystem\Upgrade\ReplacementResult;
 use PhpParser\Modifiers;
 use PhpParser\Node;
+use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor;
+use PhpParser\ParserFactory;
 
 class Search extends Replacement
 {
@@ -18,7 +22,7 @@ class Search extends Replacement
 
     protected function operations(): array
     {
-        return ['gambitToFilter', 'run', 'replaceNamespaces', 'changeSignatures', 'extenders', 'removeOldExtenders'];
+        return ['gambitToFilter', 'run', 'replaceNamespaces', 'changeSignatures', 'extenders', 'removeOldExtenders', 'nestedExtenders'];
     }
 
     function gambitToFilter(string $file, string $code, array $ast, array $data): ?ReplacementResult
@@ -35,7 +39,14 @@ class Search extends Replacement
             return null;
         }
 
-        $data['filterKey'] = $data['gambits'][0]['filterKey'] ?? '';
+        // The step collects the gambits of every file it has read so far: this
+        // file's is the one it was found in. (Moved to the frontend, a gambit
+        // leaves a gap in the list.)
+        $gambit = current(array_filter($data['gambits'] ?? [], function ($gambit) use ($file) {
+            return is_array($gambit) && in_array($file, [$gambit['file'] ?? null, $gambit['filterFile'] ?? null], true);
+        }));
+
+        $data['filterKey'] = $gambit['filterKey'] ?? '';
 
         $traverser = $this->traverser();
 
@@ -205,72 +216,29 @@ class Search extends Replacement
             //	->addMutator(DiscussionSearcher::class, HideHiddenTagsFromAllDiscussionsPage::class)
             //	->addSearcher(Tag::class, TagSearcher::class)
             //	->setFulltext(TagSearcher::class, FulltextFilter::class),
+            //
+            // Only the extenders in the array the file returns are collected
+            // here, for one SearchDriver extender in it: those in any other
+            // array, such as a Conditional's, are replaced where they are, by
+            // nestedExtenders(), so that they still only apply there.
+            $traverser->addVisitor($visitor = new class extends \PhpParser\NodeVisitorAbstract {
+                public SearchRegistrations $registrations;
+                public SearchRegistrations $nested;
+                /** @var Node\ArrayItem[] */
+                public array $toDelete = [];
+                /** @var array<int, true> The arrays the SearchDriver extender is added to, by where they start. */
+                protected array $outermost = [];
 
-            if (strpos($code, 'namespace ') === false) {
-                $returnExtendersNode = $ast[count($ast) - 1];
-            } else {
-                $returnExtendersNode = null;
-            }
-
-            $traverser->addVisitor($visitor = new class ($returnExtendersNode) extends \PhpParser\NodeVisitorAbstract {
-                public $data = [
-                    'to_delete' => [],
-                    // searcherClass => [
-                    //     'mutators' => [],
-                    //     'filters' => [],
-                    //     'fulltext' => [],
-                    // ]
-                    'searchers' => [],
-                ];
-                /** @var Node\Stmt\Return_ */
-                protected $returnExtendersNode = null;
-
-                public function __construct($returnExtendersNode)
+                public function __construct()
                 {
-                    $this->returnExtendersNode = $returnExtendersNode;
+                    $this->registrations = new SearchRegistrations();
+                    $this->nested = new SearchRegistrations();
                 }
 
-                /** The class a registration names, by the name it has once it is a filter. */
-                private function registeredClass(Node\Expr $expr): ?string
+                public function beforeTraverse(array $nodes)
                 {
-                    if ($expr instanceof Node\Expr\ClassConstFetch && $expr->class instanceof Node\Name) {
-                        $name = ($expr->class->getAttribute('resolvedName') ?? $expr->class)->toString();
-                    } elseif ($expr instanceof Node\Scalar\String_) {
-                        $name = $expr->value;
-                    } else {
-                        return null;
-                    }
-
-                    $name = str_replace(['FilterGambit', 'GambitFilter'], 'Filter', $name);
-
-                    return ltrim(str_replace('Gambit', 'Filter', $name), '\\');
-                }
-
-                /**
-                 * 1.x registered a class that was both a gambit and a filter
-                 * twice, with each extender: 2.0 needs it once.
-                 */
-                private function register(string $searcher, string $kind, Node\Expr $expr): void
-                {
-                    $class = $this->registeredClass($expr);
-
-                    foreach ($this->data['searchers'][$searcher][$kind] ?? [] as $registered) {
-                        if ($class !== null && $this->registeredClass($registered) === $class) {
-                            return;
-                        }
-                    }
-
-                    $this->data['searchers'][$searcher][$kind][] = $expr;
-                }
-
-                private function findNew(Node $node): ?Node\Expr\New_
-                {
-                    if ($node instanceof Node\Expr\New_) {
-                        return $node;
-                    }
-
-                    if ($node instanceof Node\Expr\MethodCall) {
-                        return $this->findNew($node->var);
+                    foreach (AddExtender::outermostReturns($nodes) as $return) {
+                        $this->outermost[$return->expr->getStartTokenPos()] = true;
                     }
 
                     return null;
@@ -278,106 +246,25 @@ class Search extends Replacement
 
                 public function leaveNode(Node $node)
                 {
-                    if ($node instanceof Node\Expr\MethodCall) {
-                        $method = $node->name->name;
+                    if (! $node instanceof Node\Expr\Array_) {
+                        return null;
+                    }
 
-                        if (! in_array($method, ['addFilter', 'addFilterMutator', 'addGambit', 'setFullTextGambit'])) {
-                            return $node;
+                    $outermost = isset($this->outermost[$node->getStartTokenPos()]);
+
+                    foreach ($node->items as $item) {
+                        if (! $item instanceof Node\ArrayItem) {
+                            continue;
                         }
 
-                        $new = $this->findNew($node);
-
-                        if (! $new) {
-                            return $node;
-                        }
-
-                        $resolvedName = $new->class->getAttribute('resolvedName');
-
-                        if (! $resolvedName) {
-                            return $node;
-                        }
-
-                        $class = $resolvedName->name;
-
-                        if (! in_array($class, ['Flarum\\Extend\\Filter', 'Flarum\\Extend\\SimpleFlarumSearch'])) {
-                            return $node;
-                        }
-
-                        if ($class === 'Flarum\Extend\Filter') {
-                            $filterer = NodeUtil::className($new->args[0]->value->class);
-
-                            if ($filterer === 'Flarum\\Discussion\\Filter\\DiscussionFilterer') {
-                                $searcher = 'Flarum\\Discussion\\Search\\DiscussionSearcher';
-                            } elseif ($filterer === 'Flarum\\Post\\Filter\\PostFilterer') {
-                                $searcher = 'Flarum\\Post\\Filter\\PostSearcher';
-                            } else {
-                                $searcher = str_replace('Filterer', 'Searcher', $filterer);
-                            }
-
-                            $arg = $node->args[0];
-
-                            if ($arg->value instanceof Node\Expr\ClassConstFetch) {
-                                $arg->value->class->name = str_replace(['FilterGambit', 'GambitFilter'], 'Filter', $arg->value->class->name);
-                                $arg->value->class->name = str_replace('Gambit', 'Filter', $arg->value->class->name);
-                            } elseif ($arg->value instanceof Node\Scalar\String_) {
-                                $arg->value->value = str_replace(['FilterGambit', 'GambitFilter'], 'Filter', $arg->value->value);
-                                $arg->value->value = str_replace('Gambit', 'Filter', $arg->value->value);
-                            }
-
-                            if ($method === 'addFilter') {
-                                $this->register($searcher, 'filters', $arg->value);
-                            } elseif ($method === 'addFilterMutator') {
-                                $this->register($searcher, 'mutators', $arg->value);
-                            }
-                        } elseif ($class === 'Flarum\Extend\SimpleFlarumSearch') {
-                            $searcher = NodeUtil::className($new->args[0]->value->class);
-
-                            $arg = $node->args[0];
-
-                            if ($arg->value instanceof Node\Expr\ClassConstFetch) {
-                                $arg->value->class->name = str_replace(['FilterGambit', 'GambitFilter'], 'Filter', $arg->value->class->name);
-                                $arg->value->class->name = str_replace('Gambit', 'Filter', $arg->value->class->name);
-
-                                /** @var Node\Identifier $resolvedName */
-                                $resolvedName = $arg->value->class->getAttribute('resolvedName');
-
-                                if ($resolvedName) {
-                                    $resolvedName->name = str_replace(['FilterGambit', 'GambitFilter'], 'Filter', $resolvedName->name);
-                                    $resolvedName->name = str_replace('Gambit', 'Filter', $resolvedName->name);
-                                }
-                            } elseif ($arg->value instanceof Node\Scalar\String_) {
-                                $arg->value->value = str_replace(['FilterGambit', 'GambitFilter'], 'Filter', $arg->value->value);
-                                $arg->value->value = str_replace('Gambit', 'Filter', $arg->value->value);
-                            }
-
-                            if ($method === 'addGambit') {
-                                $this->register($searcher, 'filters', $arg->value);
-                            } elseif ($method === 'setFullTextGambit') {
-                                $this->data['searchers'][$searcher]['fulltext'] = isset($resolvedName)
-                                    ? $resolvedName->name
-                                    : ($arg->value instanceof Node\Expr\ClassConstFetch
-                                        ? $arg->value->class->name
-                                        : $arg->value->value);
-                            }
-                        }
-
-                        if ($node->var instanceof Node\Expr\New_) {
-                            $this->data['to_delete'][] = $node;
+                        if ($outermost && $this->registrations->collect($item->value)) {
+                            $this->toDelete[] = $item;
+                        } elseif (! $outermost) {
+                            $this->nested->collect($item->value);
                         }
                     }
 
-                    if ($node instanceof Node\Stmt\Namespace_) {
-                        $this->returnExtendersNode = $node->stmts[count($node->stmts) - 1];
-                    }
-                }
-            });
-
-            $traverser->addVisitor(new class ($visitor) extends \PhpParser\NodeVisitorAbstract {
-                public $visitor;
-
-                public function __construct($visitor)
-                {
-                    $this->visitor = $visitor;
+                    return null;
                 }
             });
         }
@@ -385,27 +272,10 @@ class Search extends Replacement
         $traverser->traverse($ast);
 
         if (isset($visitor)) {
-            $this->data = $visitor->data;
-
-            foreach ($this->data['searchers'] ?? [] as $searcher => $_) {
-                $className = explode('\\', $searcher)[count(explode('\\', $searcher)) - 1];
-
-                foreach ($this->data['searchers'] ?? [] as $secondSearcher => $__) {
-                    if ($searcher === $secondSearcher) {
-                        continue;
-                    }
-
-                    $secondClassName = explode('\\', $secondSearcher)[count(explode('\\', $secondSearcher)) - 1];
-
-                    if ($className === $secondClassName) {
-                        if (strpos($searcher, 'Filter') !== false) {
-                            unset($this->data['searchers'][$searcher]);
-                        } else {
-                            unset($this->data['searchers'][$secondSearcher]);
-                        }
-                    }
-                }
-            }
+            $this->data = [
+                'to_delete' => $visitor->toDelete,
+                'searchers' => $visitor->registrations->searchers(),
+            ];
         }
 
         $collectorData = [];
@@ -413,8 +283,10 @@ class Search extends Replacement
         if (isset($collector)) {
             $collectorData = $collector->data;
         } elseif (isset($visitor)) {
+            // The step reads which searcher a gambit's filter is registered
+            // with, wherever it is registered.
             $collectorData = [
-                'extendData' => $this->reportable($visitor->data),
+                'extendData' => $this->reportable(['searchers' => array_merge_recursive($visitor->nested->searchers(), $this->data['searchers'])]),
             ];
         }
 
@@ -544,16 +416,7 @@ class Search extends Replacement
         }
 
         $extenderDef = [
-            'extender' => [
-                'className' => '\\Flarum\\Extend\\SearchDriver',
-                'args' => [
-                    [
-                        'type' => 'class_const',
-                        'value' => '\\Flarum\\Search\\Database\\DatabaseSearchDriver',
-                        'auxiliaryValue' => 'class',
-                    ],
-                ],
-            ],
+            'extender' => SearchRegistrations::DRIVER,
             'methodCalls' => [],
         ];
 
@@ -581,61 +444,7 @@ class Search extends Replacement
             ];
         }
 
-        foreach (($this->data['searchers'] ?? []) as $searcher => $data) {
-            /** @var Node\Arg $filter */
-            foreach (($data['filters'] ?? []) as $filter) {
-                $extenderDef['methodCalls'][] = [
-                    'methodName' => 'addFilter',
-                    'args' => [
-                        [
-                            'type' => 'class_const',
-                            'value' => $searcher,
-                            'auxiliaryValue' => 'class',
-                        ],
-                        [
-                            'type' => 'raw',
-                            'value' => $filter
-                        ],
-                    ],
-                ];
-            }
-
-            /** @var Node\Arg $mutator */
-            foreach (($data['mutators'] ?? []) as $mutator) {
-                $extenderDef['methodCalls'][] = [
-                    'methodName' => 'addMutator',
-                    'args' => [
-                        [
-                            'type' => 'class_const',
-                            'value' => $searcher,
-                            'auxiliaryValue' => 'class',
-                        ],
-                        [
-                            'type' => 'raw',
-                            'value' => $mutator
-                        ],
-                    ],
-                ];
-            }
-
-            if ($data['fulltext'] ?? null) {
-                $extenderDef['methodCalls'][] = [
-                    'methodName' => 'setFulltext',
-                    'args' => [
-                        [
-                            'type' => 'class_const',
-                            'value' => $searcher,
-                            'auxiliaryValue' => 'class',
-                        ],
-                        [
-                            'type' => 'class_const',
-                            'value' => $data['fulltext'],
-                            'auxiliaryValue' => 'class',
-                        ],
-                    ],
-                ];
-            }
-        }
+        $extenderDef['methodCalls'] = array_merge($extenderDef['methodCalls'], SearchRegistrations::methodCalls($this->data['searchers']));
 
         return new ReplacementResult((new ExtenderUtil($code))->add($extenderDef)['code']);
     }
@@ -669,5 +478,92 @@ class Search extends Replacement
         }
 
         return new ReplacementResult($traverser->traverse($ast));
+    }
+
+    /**
+     * Replaces the 1.x search extenders in any array but the one the file
+     * returns, such as a Conditional's, with one SearchDriver extender in the
+     * same array, so that what they register still only applies there.
+     */
+    function nestedExtenders(string $file, string $code, array $ast, array $data): ?ReplacementResult
+    {
+        if (strpos($file, 'extend.php') === false) {
+            return null;
+        }
+
+        $parser = (new ParserFactory())->createForHostVersion();
+        $oldAst = $parser->parse($code);
+        $oldTokens = $parser->getTokens();
+
+        $traverser = new NodeTraverser(new NodeVisitor\CloningVisitor());
+        $traverser->addVisitor($resolver = new NodeVisitor\NameResolver(null, ['replaceNodes' => false]));
+        $traverser->addVisitor($visitor = new class ($resolver) extends \PhpParser\NodeVisitorAbstract {
+            public bool $changed = false;
+            /** @var array<int, true> */
+            protected array $outermost = [];
+
+            public function __construct(protected NodeVisitor\NameResolver $resolver)
+            {
+            }
+
+            public function beforeTraverse(array $nodes)
+            {
+                foreach (AddExtender::outermostReturns($nodes) as $return) {
+                    $this->outermost[$return->expr->getStartTokenPos()] = true;
+                }
+
+                return null;
+            }
+
+            public function leaveNode(Node $node)
+            {
+                if (! $node instanceof Node\Expr\Array_ || isset($this->outermost[$node->getStartTokenPos()])) {
+                    return null;
+                }
+
+                $registrations = new SearchRegistrations();
+                $replaced = [];
+
+                foreach ($node->items as $index => $item) {
+                    if ($item instanceof Node\ArrayItem && $registrations->collect($item->value)) {
+                        $replaced[] = $index;
+                    }
+                }
+
+                if ($replaced === []) {
+                    return null;
+                }
+
+                $extender = (new AddExtender([
+                    'extender' => SearchRegistrations::DRIVER,
+                    'methodCalls' => SearchRegistrations::methodCalls($registrations->searchers()),
+                ], $this->resolver->getNameContext()))->build();
+
+                // The first one's place takes the new extender; the rest go.
+                $node->items[array_shift($replaced)]->value = $extender;
+
+                foreach ($replaced as $index) {
+                    unset($node->items[$index]);
+                }
+
+                $node->items = array_values($node->items);
+                $this->changed = true;
+
+                return $node;
+            }
+        });
+
+        $newAst = $traverser->traverse($oldAst);
+
+        if (! $visitor->changed) {
+            return null;
+        }
+
+        $printer = new CustomPrettyPrinter([
+            'shortArraySyntax' => true,
+            'indent' => CustomPrettyPrinter::indentOf($code),
+        ]);
+
+        return new ReplacementResult($printer->printFormatPreserving($newAst, $oldAst, $oldTokens));
     }
 }
