@@ -82,6 +82,22 @@ class Users
     }
 }
 `,
+    'js/src/admin/components/RocketPage.js': `import app from 'flarum/admin/app';
+
+export default class RocketPage {
+  launch() {
+    if (!confirm(app.translator.trans('acme-interstellar.admin.launch_confirmation'))) return;
+
+    this.rocket.launch();
+  }
+
+  launchAll(rockets) {
+    rockets.forEach((rocket) => {
+      if (confirm(rocket.name())) rocket.launch();
+    });
+  }
+}
+`,
     ...overrides,
   };
 
@@ -143,6 +159,7 @@ describe('upgrade 2.1', () => {
       [4, 'committed'],
       [5, 'committed'],
       [6, 'committed'],
+      [7, 'committed'],
     ]);
 
     expect(JSON.parse(read(root, 'composer.json')).require['flarum/core']).toBe('^2.1');
@@ -153,8 +170,18 @@ describe('upgrade 2.1', () => {
     expect(read(root, 'src/Http/Pipe.php')).toContain('use Laminas\\Stratigility\\MiddlewarePipe;');
     expect(read(root, 'src/Users.php')).toContain('// @TODO: findByEmail() is deprecated');
 
+    // The call in launch() is rewritten; the one in a forEach() callback is left for the review step.
+    const page = read(root, 'js/src/admin/components/RocketPage.js');
+
+    expect(page).toContain('  async launch() {');
+    expect(page).toContain("if (!(await app.confirm({ message: app.translator.trans('acme-interstellar.admin.launch_confirmation') }))) return;");
+    expect(page).toContain('      if (confirm(rocket.name())) rocket.launch();');
+
     // The review step's TODOs are reported with where they are.
-    expect(report.steps[5].todos).toEqual([expect.objectContaining({ file: 'src/Users.php', line: 9 })]);
+    expect(report.steps[6].todos).toEqual([
+      expect.objectContaining({ file: 'js/src/admin/components/RocketPage.js', line: 12 }),
+      expect.objectContaining({ file: 'src/Users.php', line: 9 }),
+    ]);
     expect(git(root, 'log --format=%s')).toContain('chore(2.1): mark code Flarum 2.1 changes may affect');
   });
 
@@ -165,7 +192,7 @@ describe('upgrade 2.1', () => {
     const head = git(root, 'rev-parse HEAD');
     const { report } = await upgrade(root, '--force-steps');
 
-    expect(report.steps.map((step: any) => step.status)).toEqual(Array.from({ length: 6 }).fill('no-changes'));
+    expect(report.steps.map((step: any) => step.status)).toEqual(Array.from({ length: 7 }).fill('no-changes'));
     expect(git(root, 'rev-parse HEAD')).toBe(head);
   });
 
