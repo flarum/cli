@@ -90,7 +90,7 @@ const lowestVersion = (constraint: string): number[] | null => {
 };
 
 /** Whether a constraint asks for a newer version than another does. */
-const asksForNewer = (constraint: string, than: string): boolean => {
+export const asksForNewer = (constraint: string, than: string): boolean => {
   const asked = lowestVersion(constraint);
   const other = lowestVersion(than);
 
