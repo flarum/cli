@@ -107,37 +107,23 @@ export default class LessChanges extends BaseUpgradeStep {
     return [
       // Replace color functions with CSS variable declarations and usage.
       (_file, code) => {
-        // match all color functions
-        const colorFunctions = code.match(
-          /(fade|lighten|darken|mix|saturate|desaturate|shade|fadein|fadeout|spin|tint|greyscale|contrast)\([^)]+\)/g
-        );
-
-        colorFunctions?.forEach((colorFunction) => {
-          const content = colorFunction.match(
-            /(fade|lighten|darken|mix|saturate|desaturate|shade|fadein|fadeout|spin|tint|greyscale|contrast)\(([^)]+)\)/
+        for (const colorFunction of LessChanges.colorFunctions(code)) {
+          // In the order the call uses them: the first one names the declaration.
+          const position = (variable: string) => colorFunction.search(new RegExp(`@${variable}(?![\\w-])`));
+          const modeSpecific = LessChanges.MODE_SPECIFIC_VARS.filter((variable) => position(variable) !== -1).sort(
+            (a, b) => position(a) - position(b)
           );
-          let needsReplacement = false;
 
-          for (const variable of LessChanges.MODE_SPECIFIC_VARS) {
-            if (content?.[2].includes(`@${variable}`)) {
-              needsReplacement = true;
-              break;
-            }
-          }
+          if (modeSpecific.length === 0 || replacements[colorFunction]) continue;
 
-          if (needsReplacement) {
-            const varName = content![2].match(/@([\dA-z-]+)/)![1];
-            const modifier = content![1];
-            const degree = content![2].replace(/[^\d.]/g, '');
-            const newVarName = `--${varName}-${modifier}-${degree}`;
+          const newVarName = LessChanges.uniqueName(LessChanges.declarationName(colorFunction, modeSpecific[0]), declarations);
 
-            replacements[colorFunction] = `var(${newVarName})`;
-            declarations[newVarName] = {
-              dark: colorFunction.replace(`@${varName}`, `@${varName}-dark`),
-              light: colorFunction.replace(`@${varName}`, `@${varName}-light`),
-            };
-          }
-        });
+          replacements[colorFunction] = `var(${newVarName})`;
+          declarations[newVarName] = {
+            dark: LessChanges.forMode(colorFunction, modeSpecific, 'dark'),
+            light: LessChanges.forMode(colorFunction, modeSpecific, 'light'),
+          };
+        }
 
         return null;
       },
@@ -159,7 +145,7 @@ export default class LessChanges extends BaseUpgradeStep {
             });
 
         for (const [colorFunction, replacement] of Object.entries(replacements)) {
-          code = code.replace(colorFunction, replacement);
+          code = code.split(colorFunction).join(replacement);
         }
 
         for (const mixin of LessChanges.MIXINS) {
@@ -168,19 +154,20 @@ export default class LessChanges extends BaseUpgradeStep {
 
         code = replaceWithCssVars(replaceWithCssVars(code))
           // light/dark mode
-          .replace(/\s+&\s*when\s*\(\s*@config-dark-mode\s*\)\s*{/, '[data-theme^=dark] & {')
-          .replace(/\s+&\s*when\s*\(\s*@config-dark-mode\s*=\s*true\s*\)\s*{/, '[data-theme^=dark] & {')
-          .replace(/\s+&\s*when\s*\(\s*@config-dark-mode\s*=\s*false\s*\)\s*{/, '[data-theme^=light] & {')
+          .replace(/(\s+)&\s*when\s*\(\s*@config-dark-mode\s*\)\s*{/g, '$1[data-theme^=dark] & {')
+          .replace(/(\s+)&\s*when\s*\(\s*@config-dark-mode\s*=\s*true\s*\)\s*{/g, '$1[data-theme^=dark] & {')
+          .replace(/(\s+)&\s*when\s*\(\s*@config-dark-mode\s*=\s*false\s*\)\s*{/g, '$1[data-theme^=light] & {')
           // colored header
-          .replace(/\s+&\s*when\s*\(\s*@config-colored-header\s*\)\s*{/, '[data-colored-header=true] & {')
-          .replace(/\s+&\s*when\s*\(\s*@config-colored-header\s*=\s*true\s*\)\s*{/, '[data-colored-header=true] & {')
-          .replace(/\s+&\s*when\s*\(\s*@config-colored-header\s*=\s*false\s*\)\s*{/, '[data-colored-header=false] & {')
+          .replace(/(\s+)&\s*when\s*\(\s*@config-colored-header\s*\)\s*{/g, '$1[data-colored-header=true] & {')
+          .replace(/(\s+)&\s*when\s*\(\s*@config-colored-header\s*=\s*true\s*\)\s*{/g, '$1[data-colored-header=true] & {')
+          .replace(/(\s+)&\s*when\s*\(\s*@config-colored-header\s*=\s*false\s*\)\s*{/g, '$1[data-colored-header=false] & {')
           // what couldn't be changed
           .replace(/^(.*@config-dark-mode.*)$/gm, '$1 /* @TODO: use [data-theme^=dark] and [data-theme^=light] instead */')
           .replace(/^(.*@config-colored-header.*)$/gm, '$1 /* @TODO: use [data-colored-header=true] and [data-colored-header=false] instead */')
-          // calculations
-          .replace(/:\s*(var\(.*?\)\s*[*+/-]\s*[^;]+);/g, ': calc(~"$1");')
-          .replace(/:\s*(-\s*var\(.*?\)\s*[*+/-]\s*[^;]+);/g, ': calc(~"0px$1");');
+          // calculations, keeping !important outside calc(), where it applies
+          .replace(/:\s*(var\(.*?\)\s*[*+/-]\s*[^;]+?)(\s*!\s*important)?;/g, ': calc(~"$1")$2;')
+          // calc() needs spaces around a minus, so a negated variable is multiplied by -1.
+          .replace(/:\s*-\s*(var\(.*?\)\s*[*+/-]\s*[^;]+?)(\s*!\s*important)?;/g, ': calc(~"-1 * $1")$2;');
 
         if (Object.entries(declarations).length > 0) {
           let newLightVars = '[data-theme^=light] {';
@@ -235,6 +222,86 @@ export default class LessChanges extends BaseUpgradeStep {
                       - ${dataColoredHeaderFalse} for non-colored header
 
                       ${readMore}`;
+  }
+
+  static COLOR_FUNCTIONS = [
+    'fade',
+    'lighten',
+    'darken',
+    'mix',
+    'saturate',
+    'desaturate',
+    'shade',
+    'fadein',
+    'fadeout',
+    'spin',
+    'tint',
+    'greyscale',
+    'contrast',
+  ];
+
+  /**
+   * The outermost colour function calls in the code, each with its arguments
+   * up to the matching parenthesis, so a call nested in another is part of it.
+   */
+  static colorFunctions(code: string): string[] {
+    const calls: string[] = [];
+    const start = new RegExp(`(?<![\\w-])(?:${LessChanges.COLOR_FUNCTIONS.join('|')})\\(`, 'g');
+    let match;
+
+    while ((match = start.exec(code))) {
+      let depth = 0;
+      let end = -1;
+
+      for (let i = match.index + match[0].length - 1; i < code.length; i++) {
+        if (code[i] === '(') depth++;
+        else if (code[i] === ')' && --depth === 0) {
+          end = i;
+          break;
+        }
+      }
+
+      // Unbalanced: leave the rest of the code as it is.
+      if (end === -1) break;
+
+      calls.push(code.slice(match.index, end + 1));
+      start.lastIndex = end + 1;
+    }
+
+    return calls;
+  }
+
+  /**
+   * The custom property a colour function call is declared as: the variable
+   * it changes, then each function and each amount, in the order they appear,
+   * such as --control-bg-lighten-fadein-5-2.
+   */
+  static declarationName(colorFunction: string, variable: string): string {
+    const functions = colorFunction.match(new RegExp(`(?<![\\w-])(?:${LessChanges.COLOR_FUNCTIONS.join('|')})(?=\\()`, 'g')) ?? [];
+    const amounts =
+      colorFunction
+        .replace(/@[\w-]+/g, '')
+        .replace(/#[\da-f]+/gi, '')
+        .match(/\d+(?:\.\d+)?/g) ?? [];
+
+    // A custom property's name can't contain a dot.
+    return `--${[variable, ...functions, ...amounts.map((amount) => amount.replace('.', '_'))].join('-')}`;
+  }
+
+  /** The name, or the first free one after it when another call already has it. */
+  static uniqueName(name: string, declarations: Record<string, unknown>): string {
+    let unique = name;
+
+    for (let i = 2; declarations[unique]; i++) {
+      unique = `${name}-${i}`;
+    }
+
+    return unique;
+  }
+
+  /** The call with each mode-specific variable replaced by its light or dark one. */
+  static forMode(colorFunction: string, variables: string[], mode: 'dark' | 'light'): string {
+    return variables.reduce((call, variable) => call.replace(new RegExp(`@${variable}(?![\\w-])`, 'g'), `@${variable}-${mode}`), colorFunction);
   }
 
   static vars(): string[] {
