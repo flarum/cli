@@ -61,6 +61,10 @@ try {
             $output = (new Flarum\CliPhpSubsystem\Upgrade\TwoPointOne\Deprecations())->handle($input['file'], $input['code'] ?? null, $input['data'] ?? []);
             break;
 
+        case 'upgrade.2-1.language-pack':
+            $output = (new Flarum\CliPhpSubsystem\Upgrade\TwoPointOne\LanguagePack())->handle($input['file'], $input['code'] ?? null, $input['data'] ?? []);
+            break;
+
         case 'upgrade.2-1.access-tokens':
             $output = (new Flarum\CliPhpSubsystem\Upgrade\TwoPointOne\AccessTokens())->handle($input['file'], $input['code'] ?? null, $input['data'] ?? []);
             break;

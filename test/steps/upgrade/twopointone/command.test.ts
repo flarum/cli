@@ -168,9 +168,11 @@ describe('upgrade 2.1', () => {
       [3, 'committed'],
       [4, 'committed'],
       [5, 'committed'],
-      [6, 'committed'],
+      // Not a language pack.
+      [6, 'no-changes'],
       [7, 'committed'],
       [8, 'committed'],
+      [9, 'committed'],
     ]);
 
     expect(JSON.parse(read(root, 'composer.json')).require['flarum/core']).toBe('^2.1');
@@ -193,10 +195,10 @@ describe('upgrade 2.1', () => {
 
     expect(less).toContain('  margin-inline-start: 10px;');
     expect(less).toContain('    left: 50%;');
-    expect(report.steps[6].todos).toEqual([expect.objectContaining({ file: 'less/forum.less', line: 6 })]);
+    expect(report.steps[7].todos).toEqual([expect.objectContaining({ file: 'less/forum.less', line: 6 })]);
 
     // The review step's TODOs are reported with where they are.
-    expect(report.steps[7].todos).toEqual([
+    expect(report.steps[8].todos).toEqual([
       expect.objectContaining({ file: 'js/src/admin/components/RocketPage.js', line: 12 }),
       expect.objectContaining({ file: 'src/Users.php', line: 9 }),
     ]);
@@ -210,7 +212,7 @@ describe('upgrade 2.1', () => {
     const head = git(root, 'rev-parse HEAD');
     const { report } = await upgrade(root, '--force-steps');
 
-    expect(report.steps.map((step: any) => step.status)).toEqual(Array.from({ length: 8 }).fill('no-changes'));
+    expect(report.steps.map((step: any) => step.status)).toEqual(Array.from({ length: 9 }).fill('no-changes'));
     expect(git(root, 'rev-parse HEAD')).toBe(head);
   });
 
