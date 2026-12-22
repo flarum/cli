@@ -41,7 +41,10 @@ class ExtenderUtil
   public function __construct($currExtendValue)
   {
     $this->extendVal = $currExtendValue;
-    $this->prettyPrinter = new CustomPrettyPrinter(['shortArraySyntax' => true]);
+    $this->prettyPrinter = new CustomPrettyPrinter([
+      'shortArraySyntax' => true,
+      'indent' => CustomPrettyPrinter::indentOf($currExtendValue),
+    ]);
     $this->nameResolver = new NodeVisitor\NameResolver(null, [
       'replaceNodes' => false
     ]);
