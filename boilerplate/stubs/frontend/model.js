@@ -1,7 +1,7 @@
 import Model from 'flarum/common/Model';
 
 // For more details about frontend models
-// checkout https://docs.flarum.org/2.x/extend/models.html#frontend-models
+// checkout https://docs.flarum.org/extend/models/#frontend-models
 
 export default class <%= className %> extends Model {
   title = Model.attribute('title');

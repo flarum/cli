@@ -29,7 +29,7 @@ async function upgrade(code: string, composer: Record<string, unknown> = {}, fil
 const format = (code: string) => formatCode(code);
 
 const todo =
-  "// @TODO: check whether the extension is enabled with '<its extension ID>' in flarum.extensions instead (https://docs.flarum.org/2.x/extend/extending-extensions). An initializer is not always named after its extension, and some were renamed in 2.0.";
+  "// @TODO: check whether the extension is enabled with '<its extension ID>' in flarum.extensions instead (https://docs.flarum.org/extend/extending-extensions/). An initializer is not always named after its extension, and some were renamed in 2.0.";
 
 describe('checking whether another extension is enabled', () => {
   it("uses a bundled extension's ID", async () => {

@@ -11,7 +11,7 @@ class <%= className %> extends AbstractModel
 {
     use HasFactory;
 
-    // See https://docs.flarum.org/2.x/extend/models.html#backend-models for more information.
+    // See https://docs.flarum.org/extend/models/#backend-models for more information.
     <% if (tableName) { %>
     protected $table = '<%= tableName %>';<% } %>
 }

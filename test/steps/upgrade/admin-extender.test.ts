@@ -706,7 +706,7 @@ export default [...commonExtend, new Extend.Admin().page(TagsPage)];
 
   describe('leaves', () => {
     const todo = (reason: string) =>
-      `// @TODO: register this with Extend.Admin in admin/extend instead (https://docs.flarum.org/2.x/extend/admin). The upgrade left it here because ${reason}.`;
+      `// @TODO: register this with Extend.Admin in admin/extend instead (https://docs.flarum.org/extend/admin/). The upgrade left it here because ${reason}.`;
 
     it('registrations that use what the initializer declares, with a @TODO on each', async () => {
       // As afrux/news-widget's 1.x admin has it.

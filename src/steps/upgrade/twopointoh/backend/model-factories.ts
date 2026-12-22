@@ -33,7 +33,7 @@ export default class ModelFactories extends BaseUpgradeStep {
   }
 
   pauseMessage(): string {
-    const link = 'https://docs.flarum.org/2.x/extend/testing#model-factories';
+    const link = 'https://docs.flarum.org/extend/testing/#model-factories';
 
     return [
       `Each model has a factory now. Written by this step: ${this.written.join(', ') || 'none'}.`,

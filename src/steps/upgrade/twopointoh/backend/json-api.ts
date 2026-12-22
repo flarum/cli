@@ -131,9 +131,9 @@ export default class JsonApi extends BaseUpgradeStep {
   }
 
   pauseMessage(): string {
-    const link = 'https://docs.flarum.org/2.x/extend/update-2_0#jsonapi';
+    const link = 'https://docs.flarum.org/extend/update-2_0/#json';
     const readMore = chalk.dim(`Read more: ${link}`);
-    const guideLink = 'https://docs.flarum.org/2.x/extend/update-2_0-api';
+    const guideLink = 'https://docs.flarum.org/extend/update-2_0-api/';
     const exampleReadMore = chalk.dim(
       `Checkout our additional guide which provides concrete examples for the upgrading process of the JSON:API layer:`
     );

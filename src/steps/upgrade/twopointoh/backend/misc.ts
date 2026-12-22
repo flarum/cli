@@ -50,7 +50,7 @@ export default class MiscBackendChanges extends BaseUpgradeStep {
   }
 
   pauseMessage(): string {
-    const link = 'https://docs.flarum.org/2.x/extend/update-2_0#miscellaneous-1';
+    const link = 'https://docs.flarum.org/extend/update-2_0/#miscellaneous-1';
     const readMore = chalk.dim(`Read more: ${link}`);
 
     return `Various breaking backend changes have been made in 2.0. The tool has attempted to update your code accordingly.

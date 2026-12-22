@@ -104,7 +104,7 @@ export default class MiscFrontendChanges extends BaseUpgradeStep {
   }
 
   pauseMessage(): string {
-    const link = 'https://docs.flarum.org/2.x/extend/update-2_0#miscellaneous';
+    const link = 'https://docs.flarum.org/extend/update-2_0/#miscellaneous';
     const readMore = chalk.dim(`Read more: ${link}`);
 
     return `Various breaking frontend changes have been made in 2.0. The tool has attempted to update your code accordingly.
@@ -484,7 +484,7 @@ export default class MiscFrontendChanges extends BaseUpgradeStep {
           flagged.add(lineStart);
 
           const indent = /^[\t ]*/.exec(code.slice(lineStart))![0];
-          const docs = 'https://docs.flarum.org/2.x/extend/extending-extensions';
+          const docs = 'https://docs.flarum.org/extend/extending-extensions/';
 
           edits.push({
             start: lineStart,
