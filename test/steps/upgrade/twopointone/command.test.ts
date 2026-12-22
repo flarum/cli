@@ -64,6 +64,16 @@ class RocketResource
     }
 }
 `,
+    'less/forum.less': `.Rocket {
+  margin-left: 10px;
+
+  &-badge {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+`,
     'src/Http/Pipe.php': `<?php
 
 namespace Acme\\Interstellar\\Http;
@@ -160,6 +170,7 @@ describe('upgrade 2.1', () => {
       [5, 'committed'],
       [6, 'committed'],
       [7, 'committed'],
+      [8, 'committed'],
     ]);
 
     expect(JSON.parse(read(root, 'composer.json')).require['flarum/core']).toBe('^2.1');
@@ -177,8 +188,15 @@ describe('upgrade 2.1', () => {
     expect(page).toContain("if (!(await app.confirm({ message: app.translator.trans('acme-interstellar.admin.launch_confirmation') }))) return;");
     expect(page).toContain('      if (confirm(rocket.name())) rocket.launch();');
 
+    // Less moves to logical properties, except left/right in a rule that also translates.
+    const less = read(root, 'less/forum.less');
+
+    expect(less).toContain('  margin-inline-start: 10px;');
+    expect(less).toContain('    left: 50%;');
+    expect(report.steps[6].todos).toEqual([expect.objectContaining({ file: 'less/forum.less', line: 6 })]);
+
     // The review step's TODOs are reported with where they are.
-    expect(report.steps[6].todos).toEqual([
+    expect(report.steps[7].todos).toEqual([
       expect.objectContaining({ file: 'js/src/admin/components/RocketPage.js', line: 12 }),
       expect.objectContaining({ file: 'src/Users.php', line: 9 }),
     ]);
@@ -192,7 +210,7 @@ describe('upgrade 2.1', () => {
     const head = git(root, 'rev-parse HEAD');
     const { report } = await upgrade(root, '--force-steps');
 
-    expect(report.steps.map((step: any) => step.status)).toEqual(Array.from({ length: 7 }).fill('no-changes'));
+    expect(report.steps.map((step: any) => step.status)).toEqual(Array.from({ length: 8 }).fill('no-changes'));
     expect(git(root, 'rev-parse HEAD')).toBe(head);
   });
 

@@ -9,6 +9,7 @@ import AccessTokens from '../../steps/upgrade/twopointone/backend/access-tokens'
 import RequiredOnUpdate from '../../steps/upgrade/twopointone/backend/required-on-update';
 import Stratigility from '../../steps/upgrade/twopointone/backend/stratigility';
 import Confirm from '../../steps/upgrade/twopointone/frontend/confirm';
+import LogicalProperties from '../../steps/upgrade/twopointone/frontend/logical-properties';
 import Review from '../../steps/upgrade/twopointone/review';
 import { UPDATE_GUIDE } from '../../steps/upgrade/twopointone/todo-comments';
 
@@ -39,6 +40,7 @@ export default class TwoPointOne extends UpgradeCommand {
       Stratigility,
       // Frontend
       Confirm,
+      LogicalProperties,
       // What only the author can decide, once the steps above have changed what they can.
       Review,
     ];
