@@ -77,11 +77,18 @@ describe('the 2.1 dependencies step', () => {
       await apply(
         step,
         'js/package.json',
-        JSON.stringify({ devDependencies: { 'flarum-webpack-config': '^3.0.0', prettier: '^2.8.0', typescript: '^4.9.0' } })
+        JSON.stringify({
+          devDependencies: { 'flarum-webpack-config': '^3.0.0', prettier: '^2.8.0', typescript: '^5.9.3', 'typescript-coverage-report': '^0.6.1' },
+        })
       )
     );
 
-    expect(pkg.devDependencies).toMatchObject({ 'flarum-webpack-config': '^3.1.0', prettier: '^3.9.10', typescript: '^5.9.3' });
+    expect(pkg.devDependencies).toMatchObject({
+      'flarum-webpack-config': '^3.1.0',
+      prettier: '^3.9.10',
+      typescript: '^5.9.3',
+      'typescript-coverage-report': '^2.1.2',
+    });
   });
 });
 

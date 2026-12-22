@@ -267,6 +267,9 @@ export default class Dependencies extends BaseUpgradeStep {
         'webpack-cli': '^7.2.3',
         // What Flarum builds and checks its typings with.
         typescript: '^5.9.3',
+        // The first to accept TypeScript 5: npm refuses to install 0.6, which
+        // asks for TypeScript 4 or older, alongside it. 2.x needs Node 22.12.
+        'typescript-coverage-report': '^2.1.2',
       };
 
       // Extensions list the tooling under either key, often split between both.
