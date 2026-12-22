@@ -154,6 +154,12 @@ describe('the dependencies step', () => {
       expect(pkg.devDependencies['webpack-cli']).toBe('^7.2.3');
     });
 
+    it('requires a typescript-coverage-report that accepts TypeScript 5, which npm otherwise refuses to install', async () => {
+      const pkg = await upgrade('js/package.json', { devDependencies: { typescript: '^4.9.5', 'typescript-coverage-report': '^0.6.1' } });
+
+      expect(pkg.devDependencies['typescript-coverage-report']).toBe('^2.1.2');
+    });
+
     it('requires the webpack Flarum builds with', async () => {
       const pkg = await upgrade('js/package.json', onePackageJson);
 
@@ -232,7 +238,16 @@ describe('the dependencies step', () => {
 
     it('brings the tooling to the versions a new extension is scaffolded with', async () => {
       const scaffolded = scaffoldedPackageJson().devDependencies;
-      const tooling = ['flarum-webpack-config', 'flarum-tsconfig', '@flarum/jest-config', 'prettier', 'webpack', 'webpack-cli', 'typescript'];
+      const tooling = [
+        'flarum-webpack-config',
+        'flarum-tsconfig',
+        '@flarum/jest-config',
+        'prettier',
+        'webpack',
+        'webpack-cli',
+        'typescript',
+        'typescript-coverage-report',
+      ];
 
       const pkg = await upgrade('js/package.json', {
         devDependencies: Object.fromEntries(tooling.map((name) => [name, '^0.0.1'])),
@@ -317,6 +332,7 @@ describe('the dependencies step', () => {
       expect(scaffolded.webpack).toBe('^5.104.1');
       expect(scaffolded['webpack-cli']).toBe('^7.2.3');
       expect(scaffolded.prettier).toBe('^3.9.10');
+      expect(scaffolded['typescript-coverage-report']).toBe('^2.1.2');
     });
   });
 });
