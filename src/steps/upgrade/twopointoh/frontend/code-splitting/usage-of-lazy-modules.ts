@@ -114,7 +114,7 @@ export default class UsageOfLazyModules extends BaseUpgradeStep {
   }
 
   pauseMessage(): string {
-    const readMore = chalk.dim('Read more about code splitting in Flarum 2.0: https://docs.flarum.org/2.x/extend/code-splitting');
+    const readMore = chalk.dim('Read more about code splitting in Flarum 2.0: https://docs.flarum.org/extend/code-splitting/');
     const lazyLoaded = chalk.bgYellow.bold('lazy loaded');
 
     return `Flarum 2.0 introduces code splitting functionality. Some modules are now ${lazyLoaded}. And extending them requires a different approach.
@@ -302,7 +302,7 @@ export default class UsageOfLazyModules extends BaseUpgradeStep {
                 // @ts-ignore
                 call.comments = [
                   recast.types.builders.commentLine(
-                    ' @TODO: Modify this to use lazy loading, checkout https://docs.flarum.org/2.x/extend/code-splitting#async-composers',
+                    ' @TODO: Modify this to use lazy loading, checkout https://docs.flarum.org/extend/code-splitting/#async-composers',
                     true,
                     false
                   ),
@@ -352,7 +352,7 @@ export default class UsageOfLazyModules extends BaseUpgradeStep {
               }
 
               const comment =
-                ' @TODO: Move all direct access to the module object here. Including subsequent calls to app.composer.show(), checkout https://docs.flarum.org/2.x/extend/code-splitting#async-composers';
+                ' @TODO: Move all direct access to the module object here. Including subsequent calls to app.composer.show(), checkout https://docs.flarum.org/extend/code-splitting/#async-composers';
 
               // @ts-ignore
               lineToComment.comments = [recast.types.builders.commentLine(comment, true, false)];
@@ -399,7 +399,7 @@ export default class UsageOfLazyModules extends BaseUpgradeStep {
         if (exists) {
           code = code.replace(
             new RegExp(`(^${importedAs}[^'"].*$)`, 'gm'),
-            `$1 // @TODO: Check if this usage is correct. Lazy loaded modules must be loaded using the async import function. https://docs.flarum.org/2.x/extend/code-splitting`
+            `$1 // @TODO: Check if this usage is correct. Lazy loaded modules must be loaded using the async import function. https://docs.flarum.org/extend/code-splitting/`
           );
         }
       });
@@ -445,7 +445,7 @@ export default class UsageOfLazyModules extends BaseUpgradeStep {
         const rest = code.replace(importLine, '');
 
         if (names.some((name) => new RegExp(`(?<![\\w$./'"])${name.replace(/\$/g, '\\$')}(?![\\w$'"])`).test(rest))) {
-          const todo = `// @TODO: ${module} is lazy loaded in 2.0, so this import is undefined until its chunk has loaded. Load it with \`await import('${importPath}')\` before using it. https://docs.flarum.org/2.x/extend/code-splitting\n`;
+          const todo = `// @TODO: ${module} is lazy loaded in 2.0, so this import is undefined until its chunk has loaded. Load it with \`await import('${importPath}')\` before using it. https://docs.flarum.org/extend/code-splitting/\n`;
 
           if (!code.includes(todo + importLine)) {
             code = code.replace(importLine, todo + importLine);

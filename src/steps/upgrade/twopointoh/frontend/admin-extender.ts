@@ -10,7 +10,7 @@ import { parse } from '../../../../utils/babel-ts';
 import { extensionId } from '../../../../utils/composer';
 
 const TODO = '@TODO: register this with Extend.Admin in admin/extend instead';
-const DOCS = 'https://docs.flarum.org/2.x/extend/admin';
+const DOCS = 'https://docs.flarum.org/extend/admin/';
 
 /** A registration chain written directly in an admin initializer. */
 type Registration = {

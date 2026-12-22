@@ -76,7 +76,7 @@ describe('Less logical properties', () => {
 
     expect(convert(code)).toBe(`.Rocket-badge {
   position: absolute;
-  // @TODO: Left as left/right: this rule also translates, and a translate does not mirror in right-to-left languages as inset-inline-start/end would. https://docs.flarum.org/extend/update-2_x#theme-and-less
+  // @TODO: Left as left/right: this rule also translates, and a translate does not mirror in right-to-left languages as inset-inline-start/end would. https://docs.flarum.org/extend/update-2_x/#theme-and-less
   left: 50%;
   margin-inline-start: -10px;
   transform: translateX(-50%);

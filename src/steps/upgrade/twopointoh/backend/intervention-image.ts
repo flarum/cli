@@ -26,7 +26,7 @@ export default class InterventionImage extends BaseUpgradeStep {
   }
 
   pauseMessage(): string {
-    const link = 'https://docs.flarum.org/2.x/extend/update-2_0#intervention-image-v3';
+    const link = 'https://docs.flarum.org/extend/update-2_0/#intervention-image-v3';
     const readMore = chalk.dim(`Read more: ${link}`);
     const otherLink = 'https://image.intervention.io/v3/introduction/upgrade';
     const otherReadMore = chalk.dim(`For more details, read the library's v3 upgrade guide: ${otherLink}`);

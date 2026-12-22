@@ -186,7 +186,7 @@ describe('the 2.1 review rules', () => {
 
   it('link each TODO to the update guide', () => {
     for (const rule of RULES) {
-      expect(todoText(rule)).toMatch(/ https:\/\/docs\.flarum\.org\/extend\/update-2_x(#[\da-z-]+)?$/);
+      expect(todoText(rule)).toMatch(/ https:\/\/docs\.flarum\.org\/extend\/update-2_x\/(#[\da-z-]+)?$/);
     }
   });
 

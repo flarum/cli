@@ -23,7 +23,7 @@ return [
 describe('the JSON:API step, in extend.php', () => {
   it('marks the extenders to replace with a TODO linking to the docs', () => {
     expect(upgrade(oneExtendPhp)).toContain(
-      '    // @TODO: Replace with the new implementation https://docs.flarum.org/2.x/extend/api#extending-api-resources\n    (new Extend\\ApiSerializer(BasicUserSerializer::class))'
+      '    // @TODO: Replace with the new implementation https://docs.flarum.org/extend/api/#extending-api-resources\n    (new Extend\\ApiSerializer(BasicUserSerializer::class))'
     );
   });
 

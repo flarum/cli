@@ -11,7 +11,7 @@ async function upgrade(code: string, file = 'js/src/forum/index.js'): Promise<st
 const format = (code: string) => formatCode(code);
 
 const todo = (module: string, path: string) =>
-  `// @TODO: ${module} is lazy loaded in 2.0, so this import is undefined until its chunk has loaded. Load it with \`await import('${path}')\` before using it. https://docs.flarum.org/2.x/extend/code-splitting`;
+  `// @TODO: ${module} is lazy loaded in 2.0, so this import is undefined until its chunk has loaded. Load it with \`await import('${path}')\` before using it. https://docs.flarum.org/extend/code-splitting/`;
 
 describe('the lazy modules step, on imports', () => {
   it('drops one the code only extends, which is then extended by its path', async () => {
@@ -254,7 +254,7 @@ export function compose() {
   app.composer
     .load(() => import('flarum/forum/components/DiscussionComposer'), { user: app.session.user })
     .then((DiscussionComposer) => {
-      // @TODO: Move all direct access to the module object here. Including subsequent calls to app.composer.show(), checkout https://docs.flarum.org/2.x/extend/code-splitting#async-composers
+      // @TODO: Move all direct access to the module object here. Including subsequent calls to app.composer.show(), checkout https://docs.flarum.org/extend/code-splitting/#async-composers
       DiscussionComposer.prototype.chooseLanguage = function () {
         return 'language';
       };

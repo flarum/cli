@@ -55,7 +55,7 @@ export default class PhpUnit extends BaseUpgradeStep {
       'https://github.com/sebastianbergmann/phpunit/blob/12.5/DEPRECATIONS.md',
     ];
 
-    const dbLink = 'https://docs.flarum.org/2.x/extend/testing#model-factories';
+    const dbLink = 'https://docs.flarum.org/extend/testing/#model-factories';
 
     return `Flarum 2.0 uses PHPUnit 12. The tool has applied the most significant changes, and left @TODO comments on what it could not, but you might still run into other deprecations.
                      Please refer to the following links for more information:

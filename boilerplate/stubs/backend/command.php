@@ -15,7 +15,7 @@ class <%= className %> extends AbstractCommand
 
     protected function fire(): int
     {
-        // See https://docs.flarum.org/2.x/extend/console.html#console and
+        // See https://docs.flarum.org/extend/console/ and
         // https://symfony.com/doc/current/console.html#configuring-the-command for more information.
     }
 }

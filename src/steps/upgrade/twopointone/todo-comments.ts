@@ -2,7 +2,7 @@ import { parse, ParserPlugin } from '@babel/parser';
 import * as t from '@babel/types';
 import { TODO_MARKER } from '../twopointoh/todos';
 
-export const UPDATE_GUIDE = 'https://docs.flarum.org/extend/update-2_x';
+export const UPDATE_GUIDE = 'https://docs.flarum.org/extend/update-2_x/';
 
 /** A section of the 2.1 update guide. */
 export const guide = (anchor: string): string => `${UPDATE_GUIDE}#${anchor}`;
