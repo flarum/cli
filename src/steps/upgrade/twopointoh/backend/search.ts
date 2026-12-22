@@ -14,11 +14,58 @@ type Gambit = {
   name: string;
   pattern: string;
   filterKey?: string;
+  /** Where the gambit was, which the PHP subsystem is given. */
+  file: string;
   filterFile: string;
 };
 
 /** A gambit with an is: pattern, such as is:private, rather than a key and value. */
 const isBoolean = (gambit: Gambit) => gambit.pattern.includes('is:');
+
+const CLASS_IMPLEMENTS = /(\bclass\s+\w+(?:\s+extends\s+[\w\\]+)?)\s+implements\s+([^{]+?)(\s*{)/;
+
+const isGambitInterface = (name: string) => /^\\?(?:Flarum\\Search\\)?GambitInterface$/.test(name.trim());
+
+/** Whether the class implements GambitInterface, however its list is written. */
+export function implementsGambitInterface(code: string): boolean {
+  const list = code.match(CLASS_IMPLEMENTS)?.[2];
+
+  return list !== undefined && list.split(',').some((name) => isGambitInterface(name));
+}
+
+/**
+ * The class without GambitInterface in its implements list: the others are
+ * kept in their order, and implements goes when it was the only one.
+ */
+export function withoutGambitInterface(code: string): string {
+  return code.replace(CLASS_IMPLEMENTS, (whole, declaration: string, list: string, brace: string) => {
+    const interfaces = list.split(',').map((name) => name.trim());
+    const kept = interfaces.filter((name) => !isGambitInterface(name));
+
+    if (kept.length === interfaces.length) return whole;
+
+    return kept.length > 0 ? `${declaration} implements ${kept.join(', ')}${brace}` : `${declaration}${brace}`;
+  });
+}
+
+/**
+ * A gambit's conditions() is given the regex matches, of which [1] is the
+ * value; a filter is given the value itself. With one group in the pattern,
+ * $matches[1] becomes the value. Any other use of the matches is left to
+ * check.
+ */
+export function matchesToValue(code: string, pattern: string): { code: string; leftToCheck: boolean } {
+  const param = code.match(/function\s+conditions\s*\(\s*(?:[\w\\]+\s+)?\$\w+\s*,\s*(?:array\s+)?\$(\w+)/)?.[1];
+
+  if (!param) return { code, leftToCheck: false };
+
+  // Capturing groups: an opening parenthesis that isn't escaped or followed by ?.
+  const groups = (pattern.match(/(?<!\\)\((?!\?)/g) ?? []).length;
+  const index = new RegExp(`\\$${param}\\[\\s*1\\s*\\]`, 'g');
+  const updated = groups === 1 ? code.replace(index, `$$${param}`) : code;
+
+  return { code: updated, leftToCheck: new RegExp(`\\$${param}\\s*\\[`).test(updated) };
+}
 
 export default class Search extends BaseUpgradeStep {
   type = 'Search & Filter API changes';
@@ -45,7 +92,7 @@ export default class Search extends BaseUpgradeStep {
   replacements(_file: string): Replacement[] {
     return [
       (file, code) => {
-        if (code.includes(' extends AbstractRegexGambit') || /implements ([\dA-z]+,\s*)*GambitInterface/.test(code)) {
+        if (code.includes(' extends AbstractRegexGambit') || implementsGambitInterface(code)) {
           const isOnlyGambit = !code.includes('FilterInterface');
           const oldName = file.split('/').pop()!.replace('.php', '');
           const name = oldName.replace('FilterGambit', 'Gambit').replace('GambitFilter', 'Gambit').replace('Filter', 'Gambit');
@@ -61,7 +108,21 @@ export default class Search extends BaseUpgradeStep {
               .replace(/GambitFilter/g, 'Filter')
               .replace(/Gambit/g, 'Filter');
 
-            if (pattern) this.gambits.push({ name, pattern, filterKey, filterFile: newPath });
+            if (pattern) this.gambits.push({ name, pattern, filterKey, file, filterFile: newPath });
+
+            let converted = code;
+
+            if (pattern && isOnlyGambit) {
+              const result = matchesToValue(code, pattern);
+              converted = result.code;
+
+              if (result.leftToCheck) {
+                this.leaveTodo(
+                  newPath,
+                  "conditions() became filter(), which is given the value rather than the gambit's regex matches: check each use of its second parameter."
+                );
+              }
+            }
 
             // old fully qualified class name to new fully qualified class name
             const namespace = code.match(/namespace ([^;]+);/)?.[1];
@@ -71,12 +132,11 @@ export default class Search extends BaseUpgradeStep {
 
             return {
               newPath,
-              updated: code
+              updated: withoutGambitInterface(converted)
                 .replace(oldName, filterName)
                 .replace(' extends AbstractRegexGambit', '')
                 .replace('use Flarum\\Search\\AbstractRegexGambit;\n', '')
                 .replace('use Flarum\\Search\\GambitInterface;\n', '')
-                .replace(/implements ([\dA-z]+,\s*)*GambitInterface(,\s*)?/, 'implements $1')
                 .replace(/\s*\w+ function getGambitPattern\(\)(?:: string)?\s*{\s*return '.*';\s*}/, '')
                 .replace(/(\s*protected function )conditions(\([^)]*\)\s*{.*?[^ ] {4}})/s, isOnlyGambit ? '$1filter$2' : '')
                 .replace(/\s*public function apply\(([^)]*)\)\s*{.*?[^ ] {4}}/s, '')
@@ -104,6 +164,15 @@ export default class Search extends BaseUpgradeStep {
 
         if (output.extendData) {
           this.data.collectedData.extendData = { ...this.data.collectedData.extendData, ...output.extendData };
+        }
+
+        // Converted where they are listed among other extenders: one held
+        // elsewhere, such as in a variable, is left for its author.
+        if (file === 'extend.php' && /\bExtend\\(?:Filter|SimpleFlarumSearch)\s*\(/.test(output.code)) {
+          this.leaveTodo(
+            'extend.php',
+            'Flarum 2.0 removes the Filter and SimpleFlarumSearch extenders: register what they still register with Extend\\SearchDriver.'
+          );
         }
 
         return {

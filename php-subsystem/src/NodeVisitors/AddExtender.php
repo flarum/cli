@@ -43,6 +43,21 @@ class AddExtender extends NodeVisitorAbstract
    */
   public function beforeTraverse(array $nodes)
   {
+    foreach (self::outermostReturns($nodes) as $return) {
+      $this->targets[spl_object_id($return)] = true;
+    }
+
+    return null;
+  }
+
+  /**
+   * The return statements of an array the file returns outside any function,
+   * or failing that, from the fewest nested functions.
+   *
+   * @return Return_[]
+   */
+  public static function outermostReturns(array $nodes): array
+  {
     $returns = [];
 
     $find = function (array $nodes, int $depth) use (&$find, &$returns) {
@@ -67,13 +82,25 @@ class AddExtender extends NodeVisitorAbstract
 
     $outermost = min(array_column($returns, 1) ?: [0]);
 
-    foreach ($returns as [$return, $depth]) {
-      if ($depth === $outermost) {
-        $this->targets[spl_object_id($return)] = true;
-      }
+    return array_map(fn ($return) => $return[0], array_filter($returns, fn ($return) => $return[1] === $outermost));
+  }
+
+  /**
+   * The extender the params describe, with its method calls, to be put where
+   * the caller wants it rather than in the array the file returns.
+   */
+  public function build(): Node\Expr
+  {
+    $extender = $this->nodeFactory->new(
+      $this->resolveName($this->params['extender']['className']),
+      array_map([$this, 'specToExpr'], $this->params['extender']['args'] ?? [])
+    );
+
+    foreach ($this->params['methodCalls'] ?? [] as $methodCall) {
+      $extender = $this->nodeFactory->methodCall($extender, $methodCall['methodName'], array_map([$this, 'specToExpr'], $methodCall['args']));
     }
 
-    return null;
+    return $extender;
   }
 
   public function leaveNode(Node $node)
