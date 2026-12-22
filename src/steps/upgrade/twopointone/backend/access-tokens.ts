@@ -56,8 +56,7 @@ export default class AccessTokens extends BaseUpgradeStep {
         });
       }
 
-      // The printer puts a new extender on the line of the one before it.
-      return { updated: code.replace(/,[\t ]+(\(new [\w\\]*AccessToken\(\)\))/, ',\n    $1') };
+      return { updated: code };
     };
   }
 

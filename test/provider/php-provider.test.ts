@@ -14,11 +14,13 @@ namespace Muralf\\Dummy;
 
 use Flarum\\Extend;
 
-return [(new Extend\\Imaginary('hello', 7, \\Flarum\\Notification::class))
+return [
+    (new Extend\\Imaginary('hello', 7, \\Flarum\\Notification::class))
         ->listen(\\Flarum\\Post\\Event\\Saving::class, \\Some\\Class::class, function (array $someArray, string $someString, \\Flarum\\Database\\Migration $migration) {
-    'Comment text here!';
-    return $variableName;
-})];
+            'Comment text here!';
+            return $variableName;
+        }),
+];
 `;
 
 describe('PhpProvider Works', function () {
@@ -91,6 +93,47 @@ describe('PhpProvider Works', function () {
     };
 
     expect(provider.withExtender(extendContent, newExtender)).toStrictEqual(expectedComplex);
+  });
+
+  describe('puts a new extender on its own line', () => {
+    const routes: ExtenderDef = {
+      extender: { className: '\\Flarum\\Extend\\Routes', args: [{ type: ExpressionType.SCALAR, value: 'api' }] },
+      methodCalls: [{ methodName: 'get', args: [{ type: ExpressionType.SCALAR, value: '/rockets' }] }],
+    };
+
+    const added = (code: string) => provider.withExtender(code, routes).split('return ')[1];
+
+    test('after a single extender without a trailing comma', () => {
+      expect(added("<?php\n\nuse Flarum\\Extend;\n\nreturn [\n    new Extend\\Locales(__DIR__.'/locale')\n];\n")).toBe(
+        "[\n    new Extend\\Locales(__DIR__.'/locale'),\n    (new Extend\\Routes('api'))\n        ->get('/rockets')\n];\n"
+      );
+    });
+
+    test('indented with tabs when extend.php is', () => {
+      expect(added("<?php\n\nuse Flarum\\Extend;\n\nreturn [\n\tnew Extend\\Locales(__DIR__.'/locale'),\n];\n")).toBe(
+        "[\n\tnew Extend\\Locales(__DIR__.'/locale'),\n\t(new Extend\\Routes('api'))\n\t\t->get('/rockets'),\n];\n"
+      );
+    });
+
+    test('in an empty array', () => {
+      expect(added('<?php\n\nreturn [];\n')).toBe("[\n    (new Flarum\\Extend\\Routes('api'))\n        ->get('/rockets'),\n];\n");
+    });
+
+    test('after several extenders, as before', () => {
+      expect(
+        added(
+          "<?php\n\nuse Flarum\\Extend;\n\nreturn [\n    (new Extend\\Frontend('forum'))\n        ->js(__DIR__.'/js/dist/forum.js'),\n\n    new Extend\\Locales(__DIR__.'/locale'),\n];\n"
+        )
+      ).toBe(
+        "[\n    (new Extend\\Frontend('forum'))\n        ->js(__DIR__.'/js/dist/forum.js'),\n\n    new Extend\\Locales(__DIR__.'/locale'),\n    (new Extend\\Routes('api'))\n        ->get('/rockets'),\n];\n"
+      );
+    });
+
+    test('and adds a call to an extender already there below its others', () => {
+      expect(added("<?php\n\nuse Flarum\\Extend;\n\nreturn [\n    (new Extend\\Routes('api'))\n        ->get('/a'),\n];\n")).toBe(
+        "[\n    (new Extend\\Routes('api'))\n        ->get('/a')\n        ->get('/rockets'),\n];\n"
+      );
+    });
   });
 
   test('breaks with invalid schema', function () {
