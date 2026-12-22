@@ -16,6 +16,7 @@ const JS = /\.(js|jsx|ts|tsx|mjs|cjs)$/;
 export function todoComment(file: string, text: string): string {
   if (file.endsWith('.blade.php')) return `{{-- ${TODO_MARKER}: ${text} --}}`;
   if (file.endsWith('.css')) return `/* ${TODO_MARKER}: ${text} */`;
+  if (/\.ya?ml$/.test(file)) return `# ${TODO_MARKER}: ${text}`;
 
   return `// ${TODO_MARKER}: ${text}`;
 }

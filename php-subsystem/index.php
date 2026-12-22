@@ -65,6 +65,10 @@ try {
             $output = (new Flarum\CliPhpSubsystem\Upgrade\TwoPointOne\LanguagePack())->handle($input['file'], $input['code'] ?? null, $input['data'] ?? []);
             break;
 
+        case 'upgrade.2-1.mailable-types':
+            $output = (new Flarum\CliPhpSubsystem\Upgrade\TwoPointOne\MailableTypes())->handle($input['file'], $input['code'] ?? null, $input['data'] ?? []);
+            break;
+
         case 'upgrade.2-1.access-tokens':
             $output = (new Flarum\CliPhpSubsystem\Upgrade\TwoPointOne\AccessTokens())->handle($input['file'], $input['code'] ?? null, $input['data'] ?? []);
             break;
