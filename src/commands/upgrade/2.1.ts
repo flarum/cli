@@ -9,6 +9,7 @@ import AccessTokens from '../../steps/upgrade/twopointone/backend/access-tokens'
 import RequiredOnUpdate from '../../steps/upgrade/twopointone/backend/required-on-update';
 import Stratigility from '../../steps/upgrade/twopointone/backend/stratigility';
 import LanguagePack from '../../steps/upgrade/twopointone/backend/language-pack';
+import NotificationTypes from '../../steps/upgrade/twopointone/backend/notification-types';
 import Confirm from '../../steps/upgrade/twopointone/frontend/confirm';
 import LogicalProperties from '../../steps/upgrade/twopointone/frontend/logical-properties';
 import Review from '../../steps/upgrade/twopointone/review';
@@ -40,6 +41,7 @@ export default class TwoPointOne extends UpgradeCommand {
       RequiredOnUpdate,
       Stratigility,
       LanguagePack,
+      NotificationTypes,
       // Frontend
       Confirm,
       LogicalProperties,
