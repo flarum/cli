@@ -434,7 +434,8 @@ export default class MiscFrontendChanges extends BaseUpgradeStep {
       return {
         updated: code
           .replace(/this\.currentTag/g, 'app.currentTag')
-          .replace('app.search.', 'app.search.state.')
+          // 1.x's app.search was the search state: 2.0's holds it, beside the gambits.
+          .replace(/\bapp\.search\.(?!(?:state|gambits)\b)/g, 'app.search.state.')
           .replace(/\bapp\.extensionData\b/g, 'app.registry')
           .replace(/\b(app\.registry\s*\.\s*)getAllExtensionPermissions\b/g, '$1getAllPermissions')
           .replace("extend(BasicsPage.prototype, 'homePageItems'", "extend(BasicsPage, 'homePageItems'")
