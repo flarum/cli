@@ -66,6 +66,13 @@ interface CommonModule<N extends string> {
   filesToReplace: (string | FileOwnership<N>)[];
 
   /**
+   * Older files that one of this module's files replaces, keyed by their path.
+   * An existing one that `when` accepts is moved to `path` with its contents,
+   * as the docs tell authors to rename it, rather than left beside the new file.
+   */
+  replaces?: Record<string, { path: string; when: (contents: string) => boolean }>;
+
+  /**
    * A map of names of JSON files to keys which should be deep-merged from the scaffolding.
    */
   jsonToAugment: Record<string, string[]>;
@@ -262,6 +269,8 @@ export async function applyModule<MN extends string, TN extends string>(
     fsEditor.write(copyTo, source);
   }
 
+  moveReplacedFiles(module, fsEditor, paths);
+
   const jsonPaths = cloneAndFill(module.jsonToAugment, tplDataFlat);
 
   // This is necessary because one layer of escaped backslashes is lost on template population.
@@ -278,10 +287,39 @@ export async function applyModule<MN extends string, TN extends string>(
     const fieldsToAugment = jsonPaths[jsonPath].filter((key) => !excludeKeys.includes(key));
     const relevant = pick(scaffoldContentsJson, fieldsToAugment);
 
-    fsEditor.extendJSON(paths.package(jsonPath), relevant, undefined, 4);
+    // Written back with the indentation it has, or the scaffolding's for a new
+    // file, so that only what changes shows in a diff.
+    const target = paths.package(jsonPath);
+    const indent = indentOf(fsEditor.exists(target) ? fsEditor.read(target) : scaffoldContents) ?? indentOf(scaffoldContents) ?? 4;
+
+    fsEditor.extendJSON(target, relevant, undefined, indent);
   }
 
   return fs;
+}
+
+/**
+ * Moves a module's older files to the paths of the files that replace them.
+ * This runs after the new files are written, so what the old file held wins.
+ */
+function moveReplacedFiles(module: Module, fsEditor: ReturnType<typeof create>, paths: Paths): void {
+  for (const [oldPath, { path: newPath, when }] of Object.entries(module.replaces ?? {})) {
+    const from = paths.package(oldPath);
+
+    if (fsEditor.exists(from) && when(fsEditor.read(from))) {
+      fsEditor.write(paths.package(newPath), fsEditor.read(from));
+      fsEditor.delete(from);
+    }
+  }
+}
+
+/** A JSON file's indentation, from its first indented line: a tab, or a number of spaces. */
+export function indentOf(json: string): string | number | undefined {
+  const indent = json.match(/^[\t ]+(?=\S)/m)?.[0];
+
+  if (!indent) return undefined;
+
+  return indent.startsWith('\t') ? '\t' : indent.length;
 }
 
 function applyCustomizations(source: string, curr: string): string {

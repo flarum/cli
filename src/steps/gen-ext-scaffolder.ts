@@ -294,6 +294,15 @@ export const EXTENSION_MODULES = [
 
 export type ExtensionModules = (typeof EXTENSION_MODULES)[number];
 
+/**
+ * The webpack config 1.x extensions have, which webpack.config.cjs replaces:
+ * with "type": "module" in package.json, a CommonJS config must be a .cjs
+ * file. One written as a module is left as it is.
+ */
+const WEBPACK_CONFIG_JS = {
+  'js/webpack.config.js': { path: 'js/webpack.config.cjs', when: (contents: string) => /\bmodule\.exports\b|\brequire\(/.test(contents) },
+};
+
 function moduleNameToDef(name: ExtensionModules): Module<ExtensionModules> {
   switch (name) {
     case 'core':
@@ -417,6 +426,7 @@ function moduleNameToDef(name: ExtensionModules): Module<ExtensionModules> {
           { path: 'js/src/forum/extend.ts', doNotUpdate: true, moduleDeps: ['forum', { module: 'typescript', enabled: true }] },
           { path: 'js/src/common/extend.ts', doNotUpdate: true, moduleDeps: ['jsCommon', { module: 'typescript', enabled: true }] },
         ],
+        replaces: WEBPACK_CONFIG_JS,
         jsonToAugment: {
           'js/package.json': [
             'name',
@@ -633,6 +643,7 @@ function moduleNameToDef(name: ExtensionModules): Module<ExtensionModules> {
           'js/tests/unit/.gitkeep',
           'js/tests/integration/.gitkeep',
         ],
+        replaces: WEBPACK_CONFIG_JS,
         jsonToAugment: {
           'js/package.json': ['devDependencies.@flarum/jest-config', 'scripts.test', 'type'],
         },

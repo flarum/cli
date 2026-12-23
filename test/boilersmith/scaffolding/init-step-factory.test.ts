@@ -122,4 +122,19 @@ describe('init step factory', function () {
       config: false,
     });
   });
+
+  it('exposes the answers as well as the modules enabled', async function () {
+    const step = initStepFactory(scaffoldDir, modules, templateParams);
+
+    const { exposedParams } = await runStep(step, {}, { usePrompts: true, paramVals: ['Var Value', false], initialParams: {} });
+
+    expect(step.exposes).toStrictEqual(['modules.core', 'modules.sourceFiles', 'modules.config', 'params.someVar', 'params.someOtherVar']);
+    expect(exposedParams).toStrictEqual({
+      'modules.core': true,
+      'modules.sourceFiles': true,
+      'modules.config': false,
+      'params.someVar': 'Var Value',
+      'params.someOtherVar': '/ext',
+    });
+  });
 });

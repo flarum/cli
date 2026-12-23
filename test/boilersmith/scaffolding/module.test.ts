@@ -645,4 +645,80 @@ describe('applyModule', function () {
     expect(getFsPaths(fs)).toStrictEqual(customizableFilesModule.filesToReplace.map((p) => `/ext/${p}`));
     expect(getExtFileContents(fs, 'customizable.txt')).toStrictEqual(modified);
   });
+
+  describe('JSON indentation', function () {
+    const module: Module = {
+      name: 'just-json',
+      togglable: false,
+      updatable: true,
+      shortDescription: '',
+      filesToReplace: [],
+      jsonToAugment: { 'config1.json': ['hello'] },
+      needsTemplateParams: ['someVar'],
+    };
+
+    async function augment(existing?: string): Promise<string> {
+      const store = createStore();
+      if (existing !== undefined) create(store).write('/ext/config1.json', existing);
+
+      const fs = await applyModule(module, { 'just-json': true }, { someVar: 'val1' }, scaffoldDir, store, new NodePaths({ package: '/ext' }));
+
+      return getExtFileContents(fs, 'config1.json');
+    }
+
+    it('keeps the 2 spaces an existing file has', async function () {
+      expect(await augment('{\n  "name": "x",\n  "nested": {\n    "a": 1\n  }\n}\n')).toStrictEqual(
+        '{\n  "name": "x",\n  "nested": {\n    "a": 1\n  },\n  "hello": "val1"\n}\n'
+      );
+    });
+
+    it('keeps the tabs an existing file has', async function () {
+      expect(await augment('{\n\t"name": "x"\n}\n')).toStrictEqual('{\n\t"name": "x",\n\t"hello": "val1"\n}\n');
+    });
+
+    it('gives a new file the indentation of the scaffolding', async function () {
+      expect(await augment()).toStrictEqual('{\n  "hello": "val1"\n}\n');
+    });
+
+    it('uses the scaffolding indentation for an existing file with none', async function () {
+      expect(await augment('{"name": "x"}\n')).toStrictEqual('{\n  "name": "x",\n  "hello": "val1"\n}\n');
+    });
+  });
+
+  describe('files a module replaces', function () {
+    const module: Module = {
+      name: 'replaces',
+      togglable: false,
+      updatable: true,
+      shortDescription: '',
+      filesToReplace: [{ path: 'readme.md', destPath: 'webpack.config.cjs' }],
+      replaces: { 'webpack.config.js': { path: 'webpack.config.cjs', when: (contents) => contents.includes('module.exports') } },
+      jsonToAugment: {},
+      needsTemplateParams: [],
+    };
+
+    async function apply(oldContents: string) {
+      const store = createStore();
+      create(store).write('/ext/webpack.config.js', oldContents);
+
+      return applyModule(module, { replaces: true }, {}, scaffoldDir, store, new NodePaths({ package: '/ext' }));
+    }
+
+    it('moves the old file to the new path, keeping what it holds', async function () {
+      const config = "module.exports = require('flarum-webpack-config')({ useExtensions: ['flarum-tags'] });\n";
+      const fs = await apply(config);
+
+      expect(getFsPaths(fs)).toStrictEqual(['/ext/webpack.config.cjs']);
+      expect(getExtFileContents(fs, 'webpack.config.cjs')).toStrictEqual(config);
+    });
+
+    it('leaves an old file that does not match', async function () {
+      const config = "import config from 'flarum-webpack-config';\nexport default config();\n";
+      const fs = await apply(config);
+
+      expect(getFsPaths(fs).sort()).toStrictEqual(['/ext/webpack.config.cjs', '/ext/webpack.config.js']);
+      expect(getExtFileContents(fs, 'webpack.config.js')).toStrictEqual(config);
+      expect(getExtFileContents(fs, 'webpack.config.cjs')).toStrictEqual('# Sample Scaffolding\n');
+    });
+  });
 });

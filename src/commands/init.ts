@@ -1,12 +1,11 @@
 import { StepManager } from 'boilersmith/step-manager';
 import { ComposerInstall } from '../steps/misc/composer';
-import { YarnInstall } from '../steps/misc/yarn';
 import BaseCommand from '../base-command';
 import yosay from 'yosay';
 import { FlarumProviders } from '../providers';
 import { genExtScaffolder } from '../steps/gen-ext-scaffolder';
 import { GitInit } from '../steps/misc/git';
-import { NpmInstall } from '../steps/misc/npm';
+import { JsInstall } from '../steps/misc/js-install';
 
 export default class Init extends BaseCommand {
   static description = 'Create a new Flarum extension';
@@ -17,23 +16,19 @@ export default class Init extends BaseCommand {
 
   protected requireExistingExtension = false;
 
-  protected steps(stepManager: StepManager<FlarumProviders>, extRoot: string): StepManager<FlarumProviders> {
-    const packageManager = this.jsPackageManager(extRoot);
+  protected steps(stepManager: StepManager<FlarumProviders>, _extRoot: string): StepManager<FlarumProviders> {
+    // Both run after the skeleton, which asks for the main git branch and the
+    // JS package manager they use.
     return stepManager
-      .namedStep('gitInit', new GitInit(), { optional: true, confirmationMessage: 'Run `git init`? (recommended)', default: true })
       .namedStep('skeleton', genExtScaffolder().genInitStep())
+      .step(new GitInit(), { optional: true, confirmationMessage: 'Run `git init`? (recommended)', default: true }, [
+        { sourceStep: 'skeleton', exposedName: 'params.mainGitBranch', consumedName: 'mainGitBranch' },
+      ])
       .step(new ComposerInstall(), { optional: true, confirmationMessage: 'Run `composer install`? (recommended)', default: true })
-      .step(
-        packageManager === 'npm' ? new NpmInstall() : new YarnInstall(),
-        { optional: true, confirmationMessage: `Run \`${packageManager ?? 'yarn'}\`? (recommended)`, default: true },
-        [
-          {
-            sourceStep: 'skeleton',
-            exposedName: 'modules.js',
-            dontRunIfFalsy: true,
-          },
-        ]
-      );
+      .step(new JsInstall(), { optional: true, confirmationMessage: 'Install the JS dependencies? (recommended)', default: true }, [
+        { sourceStep: 'skeleton', exposedName: 'modules.js', dontRunIfFalsy: true },
+        { sourceStep: 'skeleton', exposedName: 'params.jsPackageManager', consumedName: 'jsPackageManager' },
+      ]);
   }
 
   protected welcomeMessage(): string {

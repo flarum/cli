@@ -1,7 +1,10 @@
 {
     "extends": "./tsconfig.json",
-    "include": ["tests/**/*"],
-    "files": ["../../../node_modules/@flarum/jest-config/shims.d.ts"],
+    // This replaces tsconfig.json's include, so it lists the same files, for
+    // core's global typings and the extension's own declarations, and the tests.
+    "include": ["src/**/*", "tests/**/*", "../vendor/*/*/js/dist-typings/@types/**/*", "@types/**/*"],
+    // Relative to this file, in the extension's js directory.
+    "files": ["./node_modules/@flarum/jest-config/shims.d.ts"],
     "compilerOptions": {
         "types": ["jest"],
         "strict": false,
