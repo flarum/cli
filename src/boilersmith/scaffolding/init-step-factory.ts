@@ -4,7 +4,7 @@ import { Paths } from '../paths';
 import { DefaultProviders, Step } from '../step-manager';
 import { renameKeys } from '../utils/rename-keys';
 import { applyModule, Module, ModuleStatusCache, promptModulesEnabled, setModuleValue } from './module';
-import { promptParamValues, TemplateParam } from './template-param';
+import { getParamName, promptParamValues, TemplateParam } from './template-param';
 import { ExcludeScaffoldingFunc } from './scaffolder';
 
 export function initStepFactory<MN extends string, Providers extends DefaultProviders>(
@@ -15,6 +15,7 @@ export function initStepFactory<MN extends string, Providers extends DefaultProv
   moduleStatusCache?: ModuleStatusCache<MN>
 ): Step<Providers> {
   let modulesEnabled: Record<string, boolean>;
+  let paramVals: Record<string, unknown>;
 
   return {
     type: 'Generate package skeleton',
@@ -22,7 +23,7 @@ export function initStepFactory<MN extends string, Providers extends DefaultProv
     composable: true,
 
     async run<Providers>(fs: Store, paths: Paths, io: IO, _providers: Providers): Promise<Store> {
-      const paramVals = await promptParamValues(templateParams, paths, io);
+      paramVals = await promptParamValues(templateParams, paths, io);
       modulesEnabled = await promptModulesEnabled(modules, io);
 
       const excludeScaffolding = excludeScaffoldingFunc ? excludeScaffoldingFunc(fs, paths) : { files: [], configKeys: {} };
@@ -42,10 +43,12 @@ export function initStepFactory<MN extends string, Providers extends DefaultProv
       return fs;
     },
 
-    exposes: modules.map((m) => `modules.${m.name}`),
+    // The answers too, so that later steps act on them, such as installing
+    // the JS dependencies with the package manager that was chosen.
+    exposes: [...modules.map((m) => `modules.${m.name}`), ...templateParams.map((p) => `params.${getParamName(p)}`)],
 
     getExposed(_paths: Paths, _paramProvider: IO): Record<string, unknown> {
-      return renameKeys(modulesEnabled, (k) => `modules.${k}`);
+      return { ...renameKeys(modulesEnabled, (k) => `modules.${k}`), ...renameKeys(paramVals, (k) => `params.${k}`) };
     },
   };
 }
