@@ -539,15 +539,22 @@ class Misc extends Replacement
                     $modified = false;
 
                     foreach ($this->data[$this->currentClass]['properties'] as $property => $data) {
-                        if (empty($data['passed_to_constructor'] || empty($data['directly_passed']))) {
+                        // Only a property promoted into the constructor.
+                        if (empty($data['passed_to_constructor']) || empty($data['directly_passed'])) {
                             continue;
                         }
 
-                        $dockblock = preg_replace('/^\s*\*\s*@param\s*'.($data['type'] ?? '').'\s*\$'.$property.'\s*.*$/m', '', $dockblock);
+                        // The whole @param line, whatever type it gives, and
+                        // nothing past the end of it, such as the */ that
+                        // closes the docblock.
+                        $dockblock = preg_replace('/^[ \t]*\*[ \t]*@param\b[^\n]*?\$'.preg_quote($property, '/').'\b[^\n]*\n/m', '', $dockblock);
                         $modified = true;
                     }
 
                     if ($modified) {
+                        // No blank line is left above the closing */.
+                        $dockblock = preg_replace('/(?:\n[ \t]*\*[ \t]*)+(\n[ \t]*\*\/)$/', '$1', $dockblock);
+
                         if (preg_match('/^[\/*\s]+$/', $dockblock)) {
                             $node->setAttribute('comments', null);
                         } else {

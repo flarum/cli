@@ -82,4 +82,87 @@ use Flarum\\User\\User;`);
       expect(code).toContain('implements \\Flarum\\Notification\\Blueprint\\BlueprintInterface, AlertableInterface');
     });
   });
+
+  describe("a promoted property's @param in the constructor's docblock", () => {
+    const listener = (docblock: string, body = '        $this->events = $events;') => `<?php
+
+namespace Acme\\Thing;
+
+use Illuminate\\Contracts\\Events\\Dispatcher;
+
+class Listener
+{
+    /** @var Dispatcher */
+    protected $events;
+
+${docblock}
+    public function __construct(Dispatcher $events)
+    {
+${body}
+    }
+}
+`;
+
+    it('goes, and the docblock stays closed', () => {
+      const code = upgrade(
+        'src/Listener.php',
+        listener(`    /**
+     * Create the listener.
+     *
+     * @param Dispatcher $events
+     */`)
+      );
+
+      expect(code).toContain(`    /**
+     * Create the listener.
+     */
+    public function __construct(protected Dispatcher $events)
+    {
+    }`);
+    });
+
+    it('takes the docblock with it when nothing else is left, whatever type it gives', () => {
+      const code = upgrade(
+        'src/Listener.php',
+        listener(`    /**
+     * @param \\Illuminate\\Contracts\\Events\\Dispatcher $events the events
+     */`)
+      );
+
+      expect(code).toContain(`class Listener
+{
+    public function __construct(protected Dispatcher $events)`);
+      expect(code).not.toContain('/**');
+    });
+
+    it('leaves the other lines, and the @param of a parameter whose name only starts the same', () => {
+      const code = upgrade(
+        'src/Listener.php',
+        listener(`    /**
+     * Create the listener.
+     *
+     * @param Dispatcher $events
+     * @param array $eventsToSkip which events to skip
+     * @throws \\RuntimeException
+     */`).replace('__construct(Dispatcher $events)', '__construct(Dispatcher $events, array $eventsToSkip = [])')
+      );
+
+      expect(code).toContain(`    /**
+     * Create the listener.
+     *
+     * @param array $eventsToSkip which events to skip
+     * @throws \\RuntimeException
+     */`);
+    });
+
+    it('stays when the property is not promoted, as the constructor does more than assign it', () => {
+      const docblock = `    /**
+     * @param Dispatcher $events
+     */`;
+      const code = upgrade('src/Listener.php', listener(docblock, "        $this->events = $events->withPrefix('acme');"));
+
+      expect(code).toContain(docblock);
+      expect(code).toContain('public function __construct(Dispatcher $events)');
+    });
+  });
 });
